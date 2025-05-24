@@ -32,8 +32,14 @@ func (s *Server) GetCartByUserIDHandler(w http.ResponseWriter, r *http.Request) 
 
 		return
 	}
-
+	if s.cartService == nil {
+		MakeErrorResponse(w, errors.New("cart not found"), http.StatusNotFound)
+		return
+	}
 	cart, err := s.cartService.GetCart(r.Context(), model.UserID(userid))
+	if errors.Is(err, model.ErrCartNotFound) {
+		MakeErrorResponse(w, err, http.StatusNotFound)
+	}
 	if err != nil {
 		MakeErrorResponse(w, err, http.StatusInternalServerError)
 		return

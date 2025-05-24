@@ -58,9 +58,11 @@ func (s *CartService) GetCart(ctx context.Context, userid model.UserID) (*model.
 	//}
 
 	cart, err := s.repository.GetCart(ctx, userid)
-
 	if err != nil {
 		return nil, fmt.Errorf("repository.GetCart: %w", err)
+	}
+	if cart == nil || len(cart.Items) == 0 {
+		return nil, model.ErrCartNotFound
 	}
 	// Добавил пересчёт актуальной цены товара, так как это есть на диаграмме
 	for i := range cart.Items {
