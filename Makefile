@@ -1,5 +1,6 @@
 include make/lint.mk
 include make/build.mk
+include make/run.mk
 
 lint: cart-lint loms-lint notifier-lint comments-lint
 
