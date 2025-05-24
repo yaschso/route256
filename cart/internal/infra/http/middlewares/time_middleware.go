@@ -20,6 +20,4 @@ func (m *TimerMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}(time.Now())
 
 	m.h.ServeHTTP(w, r)
-
-	return
 }

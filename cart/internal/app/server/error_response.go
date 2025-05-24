@@ -8,6 +8,7 @@ func MakeErrorResponse(w http.ResponseWriter, err error, statusCode int) {
 	//type ErrorMessage struct {
 	//	Message string
 	//}
+	_ = err
 
 	w.Header().Add("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
@@ -17,6 +18,4 @@ func MakeErrorResponse(w http.ResponseWriter, err error, statusCode int) {
 	//	fmt.Println(errE)
 	//	return
 	//}
-
-	return
 }

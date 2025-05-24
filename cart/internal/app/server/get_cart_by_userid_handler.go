@@ -45,7 +45,7 @@ func (s *Server) GetCartByUserIDHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	items := cart.Items
-	if items == nil || len(items) == 0 {
+	if len(items) == 0 {
 		MakeErrorResponse(w, errors.New("empty cart"), http.StatusNotFound)
 		return
 	}

@@ -1,8 +1,10 @@
 package config
 
 import (
-	"gopkg.in/yaml.v3"
 	"os"
+	"path/filepath"
+
+	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
@@ -18,7 +20,10 @@ type Config struct {
 }
 
 func LoadConfig(filename string) (*Config, error) {
-	f, err := os.Open(filename)
+
+	safePath := filepath.Clean(filename)
+	f, err := os.Open(safePath)
+
 	if err != nil {
 		return nil, err
 	}
