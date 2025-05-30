@@ -1,0 +1,21 @@
+package server
+
+import (
+	"context"
+	"route256/cart/internal/domain/model"
+)
+
+type CartService interface {
+	AddItem(ctx context.Context, userid model.UserID, item model.CartItem) error
+	RemoveItem(ctx context.Context, userid model.UserID, sku model.Sku) error
+	GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error)
+	RemoveCart(ctx context.Context, userid model.UserID) error
+}
+
+type Server struct {
+	cartService CartService
+}
+
+func NewServer(cartService CartService) *Server {
+	return &Server{cartService: cartService}
+}
