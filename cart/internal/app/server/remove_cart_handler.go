@@ -17,7 +17,7 @@ func (s *Server) RemoveCartHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if userid <= 0 {
-		MakeErrorResponse(w, errors.New(""), http.StatusBadRequest)
+		MakeErrorResponse(w, errors.New("wrong userid"), http.StatusBadRequest)
 
 		return
 	}

@@ -23,7 +23,7 @@ func (s *Server) RemoveItemHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sku <= 0 || userid <= 0 {
-		MakeErrorResponse(w, errors.New(""), http.StatusBadRequest)
+		MakeErrorResponse(w, errors.New("wrong sku or userid"), http.StatusBadRequest)
 
 		return
 	}
