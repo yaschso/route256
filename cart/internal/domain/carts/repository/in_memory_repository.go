@@ -57,8 +57,8 @@ func (r *InMemoryRepository) RemoveItem(_ context.Context, userid model.UserID, 
 }
 
 func (r *InMemoryRepository) GetCart(_ context.Context, userid model.UserID) (*model.Cart, error) {
-	r.mx.Lock()
-	defer r.mx.Unlock()
+	r.mx.RLock()
+	defer r.mx.RUnlock()
 
 	cart, ok := r.storage[userid]
 	if !ok {
