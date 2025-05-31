@@ -148,10 +148,7 @@ func TestConcurrentAddItemRace(t *testing.T) {
 	)
 	var wg sync.WaitGroup
 	numGoroutines := 100
-
 	wg.Add(numGoroutines)
-	numGoroutinesUint32 := uint32(numGoroutines)
-
 	for i := 0; i < numGoroutines; i++ {
 		go func() {
 			defer wg.Done()
@@ -165,7 +162,7 @@ func TestConcurrentAddItemRace(t *testing.T) {
 	cart, err := repo.GetCart(ctx, userid)
 	require.NoError(t, err, "check get cart error")
 	require.Len(t, cart.Items, 1, "check get cart items")
-	assert.Equal(t, item.Count*numGoroutinesUint32, cart.Items[0].Count, "Item count mismatch")
+	assert.Equal(t, int64(item.Count)*int64(numGoroutines), int64(cart.Items[0].Count), "Item count mismatch")
 }
 
 func TestRemoveItem(t *testing.T) {

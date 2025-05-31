@@ -15,9 +15,9 @@ import (
 type ProductServiceFake struct{}
 
 func (f *ProductServiceFake) GetProductBySku(_ context.Context, sku model.Sku) (*model.Product, error) {
-
 	product := model.Product{
-		Name:  "123",
+		Name: "123",
+		//nolint:gosec
 		Price: uint32(sku * 3),
 		Sku:   sku,
 	}
