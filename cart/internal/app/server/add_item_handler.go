@@ -33,7 +33,7 @@ func (s *Server) AddItemHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if request.Count <= 0 || sku <= 0 || userid <= 0 {
-		MakeErrorResponse(w, errors.New(""), http.StatusBadRequest)
+		MakeErrorResponse(w, errors.New("wrong sku or userid or count"), http.StatusBadRequest)
 
 		return
 	}

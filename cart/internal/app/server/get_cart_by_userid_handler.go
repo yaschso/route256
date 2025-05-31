@@ -28,12 +28,12 @@ func (s *Server) GetCartByUserIDHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if userid <= 0 {
-		MakeErrorResponse(w, errors.New(""), http.StatusBadRequest)
+		MakeErrorResponse(w, errors.New("wrong userid"), http.StatusBadRequest)
 
 		return
 	}
 	if s.cartService == nil {
-		MakeErrorResponse(w, errors.New("cart not found"), http.StatusNotFound)
+		MakeErrorResponse(w, errors.New("cart service is not initialized"), http.StatusNotFound)
 		return
 	}
 	cart, err := s.cartService.GetCart(r.Context(), model.UserID(userid))

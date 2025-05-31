@@ -27,13 +27,10 @@ func NewCartService(repository Repository, productService ProductService) *CartS
 }
 
 func (s *CartService) AddItem(ctx context.Context, userid model.UserID, item model.CartItem) error {
-	product, err := s.productService.GetProductBySku(ctx, item.Sku)
+	_, err := s.productService.GetProductBySku(ctx, item.Sku)
 	if err != nil {
 		return fmt.Errorf("productService.GetProductBySku: %w", err)
 	}
-
-	item.Name = product.Name
-	item.Price = product.Price
 
 	err = s.repository.AddItem(ctx, userid, item)
 	if err != nil {
@@ -53,9 +50,6 @@ func (s *CartService) RemoveItem(ctx context.Context, userid model.UserID, sku m
 }
 
 func (s *CartService) GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error) {
-	//if sku < 1 {
-	//	return nil, fmt.Errorf("sku = %d less 1", sku)
-	//}
 
 	cart, err := s.repository.GetCart(ctx, userid)
 	if err != nil {
@@ -64,13 +58,14 @@ func (s *CartService) GetCart(ctx context.Context, userid model.UserID) (*model.
 	if cart == nil || len(cart.Items) == 0 {
 		return nil, model.ErrCartNotFound
 	}
-	// Добавил пересчёт актуальной цены товара, так как это есть на диаграмме
+
 	for i := range cart.Items {
 		product, err := s.productService.GetProductBySku(ctx, cart.Items[i].Sku)
 		if err != nil {
 			continue
 		}
 		cart.Items[i].Price = product.Price
+		cart.Items[i].Name = product.Name
 	}
 	return cart, nil
 }
