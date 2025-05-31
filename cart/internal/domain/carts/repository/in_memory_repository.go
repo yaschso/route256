@@ -20,8 +20,8 @@ func NewInMemoryRepository() *InMemoryRepository {
 }
 
 func (r *InMemoryRepository) AddItem(_ context.Context, userid model.UserID, item model.CartItem) error {
-	r.mx.RLock()
-	defer r.mx.RUnlock()
+	r.mx.Lock()
+	defer r.mx.Unlock()
 
 	if _, ok := r.storage[userid]; !ok {
 		r.storage[userid] = &model.Cart{Items: make([]model.CartItem, 0)}
@@ -39,8 +39,8 @@ func (r *InMemoryRepository) AddItem(_ context.Context, userid model.UserID, ite
 }
 
 func (r *InMemoryRepository) RemoveItem(_ context.Context, userid model.UserID, sku model.Sku) error {
-	r.mx.RLock()
-	defer r.mx.RUnlock()
+	r.mx.Lock()
+	defer r.mx.Unlock()
 
 	if _, ok := r.storage[userid]; !ok {
 		return nil
@@ -69,8 +69,8 @@ func (r *InMemoryRepository) GetCart(_ context.Context, userid model.UserID) (*m
 }
 
 func (r *InMemoryRepository) RemoveCart(_ context.Context, userid model.UserID) error {
-	r.mx.RLock()
-	defer r.mx.RUnlock()
+	r.mx.Lock()
+	defer r.mx.Unlock()
 
 	if cart, ok := r.storage[userid]; ok {
 		cart.Items = []model.CartItem{}
