@@ -5,7 +5,7 @@ Content-Type: application/json
 ### expected: 404 (Not Found) {}
 
 
-### add item to cart, see available stocks in loms migrations
+### add item to cart, see available stocks in loms db
 POST http://localhost:8080/user/31337/cart/1076963
 Content-Type: application/json
 
@@ -26,7 +26,7 @@ GET http://localhost:8080/user/31337/cart
 POST http://localhost:8080/checkout/31337
 Content-Type: application/json
 
-### expected: 200 (OK) {"orderID":1}
+### expected: 200 (OK) {"order_id":1}
 
 
 ### check orderID in LOMS
@@ -53,11 +53,11 @@ Content-Type: application/json
 
 
 ### add item out of stock, expect error
-POST http://localhost:8080/user/31337/cart/1148162
+POST http://localhost:8080/user/31337/cart/135937324
 Content-Type: application/json
 
 {
-  "count": 1000000000
+  "count": 65534
 }
 ### expected: 412 (Precondition Failed) {}
 

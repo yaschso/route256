@@ -85,7 +85,7 @@ Content-Type: application/json
 ### expected: 400 (Bad Request) {"code":9, ... }
 
 
-### check order status is failed (not neccesary, because no orderId is give after creation if any fails)
+### check order status is failed (not necessary, because no orderId after creation if any fails)
 GET http://localhost:8084/order/info?orderId=2
 Content-Type: application/json
 
@@ -101,18 +101,18 @@ Content-Type: application/json
 ###  expected: 400 (Bad Request) {"code":9, ... }
 
 
-### stock info for normal sku
-GET http://localhost:8084/stock/info?sku=135717466
-Content-Type: application/json
-
-### expected: 200 (OK) {"count":98}
-
-
 ### stock info for unknown sku
 GET http://localhost:8084/stock/info?sku=404
 Content-Type: application/json
 
 ### expected: 404 Not Found {"code":5, ... }
+
+
+### stock info for normal sku
+GET http://localhost:8084/stock/info?sku=135717466
+Content-Type: application/json
+
+### expected: 200 (OK) {"count":78}
 
 
 ### create order with count for sku more than stock
@@ -124,7 +124,7 @@ Content-Type: application/json
   "items": [
     {
       "sku": 135717466,
-      "count": 99
+      "count": 79
     }
   ]
 }
@@ -134,7 +134,7 @@ Content-Type: application/json
 GET http://localhost:8084/stock/info?sku=135717466
 Content-Type: application/json
 
-### expected: 200 (OK) {"count":97}
+### expected: 200 (OK) {"count":78}
 
 ### create normal order for cancellation
 POST http://localhost:8084/order/create
@@ -173,4 +173,4 @@ Content-Type: application/json
 GET http://localhost:8084/stock/info?sku=135717466
 Content-Type: application/json
 
-### expected: {"count":98}; 200 OK
+### expected: {"count":78}; 200 OK

@@ -11,7 +11,7 @@ l -> os : order.Create()\n\tstatus=new
 l -> ss : stocks.Reserve()
 
 alt Reserve success
-  l -> os : order.SetStatus(awaiting_payment)
+  l -> os : order.SetStatus(awaiting payment)
   l -> u : Response: OK (code_id=0)\n\t- orderID
 else
   l -> os : order.SetStatus(failed)

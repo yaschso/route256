@@ -86,7 +86,7 @@ EOM
 ### expected: Code: FailedPrecondition
 
 
-### check order status is failed (not neccesary, because no orderId in creation if any fails)
+### check order status is failed (not necessary, because no orderId after creation if any fails)
 grpcurl -plaintext -d @ localhost:8083 loms.Loms.OrderInfo <<EOM
 {
   "orderId": 2
@@ -104,14 +104,6 @@ EOM
 ### expected: Code: FailedPrecondition
 
 
-### stock info for normal sku
-grpcurl -plaintext -d @ localhost:8083 loms.Loms.StocksInfo <<EOM
-{
-  "sku": 135717466
-}
-EOM
-### expected: {"count":98}
-
 
 ### stock info for unknown sku
 grpcurl -plaintext -d @ localhost:8083 loms.Loms.StocksInfo <<EOM
@@ -122,6 +114,15 @@ EOM
 ### expected: Code: NotFound
 
 
+### stock info for normal sku
+grpcurl -plaintext -d @ localhost:8083 loms.Loms.StocksInfo <<EOM
+{
+  "sku": 135717466
+}
+EOM
+### expected: {"count":78}
+
+
 ### create order with count for sku more than stock
 grpcurl -plaintext -d @ localhost:8083 loms.Loms.OrderCreate <<EOM
 {
@@ -129,7 +130,7 @@ grpcurl -plaintext -d @ localhost:8083 loms.Loms.OrderCreate <<EOM
   "items": [
     {
       "sku": 135717466,
-      "count": 99
+      "count": 79
     }
   ]
 }
@@ -185,4 +186,4 @@ grpcurl -plaintext -d @ localhost:8083 loms.Loms.StocksInfo <<EOM
   "sku": 135717466
 }
 EOM
-### expected: {"count":98}
+### expected: {"count":78}
