@@ -6,6 +6,7 @@ import (
 	"route256/cart/internal/domain/model"
 )
 
+//go:generate minimock -i Repository -o ./mock -s _mock.go
 type Repository interface {
 	AddItem(ctx context.Context, userid model.UserID, item model.CartItem) error
 	GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error)
