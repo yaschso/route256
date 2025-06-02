@@ -3,6 +3,7 @@ module route256/cart
 go 1.23.1
 
 require (
+	fortio.org/safecast v1.0.0
 	github.com/gojuno/minimock/v3 v3.4.5
 	github.com/stretchr/testify v1.10.0
 	gopkg.in/yaml.v3 v3.0.1

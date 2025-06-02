@@ -7,6 +7,8 @@ import (
 	"route256/cart/internal/domain/model"
 	"testing"
 
+	"fortio.org/safecast"
+
 	"github.com/gojuno/minimock/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,15 +17,14 @@ import (
 type ProductServiceFake struct{}
 
 func (f *ProductServiceFake) GetProductBySku(_ context.Context, sku model.Sku) (*model.Product, error) {
+	skuConverted, err := safecast.Convert[uint32](sku)
 	product := model.Product{
-		Name: "123",
-		//nolint:gosec
-		Price: uint32(sku * 3),
+		Name:  "123",
+		Price: skuConverted * 3,
 		Sku:   sku,
 	}
 
-	var err error
-	if sku == 0 {
+	if sku == 0 || err != nil {
 		err = errors.New("wrong sku")
 		return nil, err
 	}
