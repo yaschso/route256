@@ -66,7 +66,7 @@ Response
 
 ### OrderInfo
 
-Показывает информацию по заказу
+Показывает информацию по заказу. Товары в ответе должны быть отсортированы по SKU в порядке возрастания. 
 
 **Параметры ошибочных ответов:**
 
@@ -193,7 +193,7 @@ Response
 
 ## Доработки сервиса cart
 
-### POST /cart/checkout/<user_id>
+### POST /checkout/<user_id>
 
 Требуется добавить метод checkout - оформить заказ по всем товарам корзины. Вызывает loms.OrderCreate.
 Сервис cart имеет HTTP-интерфейс. Взаимодействие с LOMS - через gRPC.
@@ -210,7 +210,7 @@ Response
 
 Request
 ```
-POST /cart/checkout/<user_id> (user_id - int64)
+POST /checkout/<user_id> (user_id - int64)
 ```
 
 Response
@@ -236,12 +236,12 @@ Response
     
 # Путь покупки товаров:
 
-- cart/item/add - добавляем в корзину и проверяем, что есть в наличии
-- cart/item/delete - можем удалять из корзины
-- cart/list - можем получать список товаров корзины
-- cart/checkout - приобретаем товары через Checkout
-- order/pay - оплачиваем заказ
-- order/cancel - отмена заказа до оплаты
+- <cart_host>/user/{user_id}/cart/{sku_id} - Добавляем товар в корзину с проверкой на наличие стоков.
+- <cart_host>/user/{user_id}/cart || <cart_host>/user/{user_id}/cart/{sku_id} - Можем удалять товары из корзины. 
+- <cart_host>/user/{user_id}/cart - Можем получить состав корзины.
+- <cart_host>/checkout/{user_id} - Создаем заказ по товарам из корзины. 
+- <order_host>/order/pay with body { "orderId": {order_id} } - Оплачиваем заказ.
+- <order_host>/order/cancel with body { "orderId": {order_id} } - Можем отменить заказ до оплаты.
 
 ### Примечания
 * e2e тесты проверяют HTTP коды ошибок, однако gRPC коды должны быть те, что указаны в требованиях. Например, могут быть проблемы с codes.FailedPrecondition, подробнее [тут](https://github.com/grpc-ecosystem/grpc-gateway/blob/main/runtime/errors.go).

@@ -28,5 +28,10 @@
     "sku": 1625903,
     "total_count": 10000,
     "reserved": 0
+  },
+  {
+    "sku": 1148162,
+    "total_count": 100,
+    "reserved": 0
   }
 ]
