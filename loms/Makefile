@@ -10,6 +10,14 @@ build: bindir
 run-migrations:
 	echo "run migrations"
 
+generate-test-cover:
+	go test -count=2 -covermode=count -coverpkg=./internal/... -coverprofile=cover.out.tmp ./...
+	grep -vE 'mock|config|generated|header|document|internal/pb' cover.out.tmp > cover.out
+	go tool cover -html=cover.out
+
+gogen:
+	go generate ./internal/...
+
 # Используем bin в текущей директории для установки плагинов protoc
 LOCAL_BIN:=$(CURDIR)/bin
 

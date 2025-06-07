@@ -23,6 +23,7 @@ type ProductService interface {
 	GetProductBySku(ctx context.Context, sku model.Sku) (*model.Product, error)
 }
 
+//go:generate minimock -i LomsClient -o ./mock -s _mock.go
 type LomsClient interface {
 	loms.LomsClient
 }

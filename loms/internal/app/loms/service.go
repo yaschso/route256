@@ -8,6 +8,7 @@ import (
 
 var _ servicepb.LomsServer = (*Service)(nil)
 
+//go:generate minimock -i UseCase -o ./mock -s _mock.go
 type UseCase interface {
 	CreateOrder(ctx context.Context, userID int64, items []model.OrderItem) (model.OrderID, error)
 	GetOrder(ctx context.Context, orderID model.OrderID) (model.Order, error)
