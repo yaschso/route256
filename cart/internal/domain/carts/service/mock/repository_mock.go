@@ -48,6 +48,11 @@ type RepositoryMock struct {
 	RemoveItemMock          mRepositoryMockRemoveItem
 }
 
+func (mmAddItem *RepositoryMock) Checkout(ctx context.Context, cart model.Cart) (int64, error) {
+	//TODO implement me
+	panic("implement me")
+}
+
 // NewRepositoryMock returns a mock for mm_service.Repository
 func NewRepositoryMock(t minimock.Tester) *RepositoryMock {
 	m := &RepositoryMock{t: t}
