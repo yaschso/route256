@@ -14,6 +14,6 @@ product_service:
   limit: 10
   burst: 10
 
-#loms_service:
-#  host: localhost
-#  port: 8083
+loms_service:
+  host: localhost
+  port: 8083
