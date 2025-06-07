@@ -32,10 +32,6 @@ func TestNewService(t *testing.T) {
 }
 
 func TestService_OrderCancel(t *testing.T) {
-	t.Parallel()
-	mc := minimock.NewController(t)
-	mockUseCase := mock.NewUseCaseMock(mc)
-	svc := NewService(mockUseCase)
 	ctx := context.Background()
 
 	validOrderID := int64(1)
@@ -47,21 +43,21 @@ func TestService_OrderCancel(t *testing.T) {
 	tests := []struct {
 		name       string
 		req        *servicepb.OrderCancelRequest
-		setupMocks func()
+		setupMocks func(mc *minimock.Controller, mockUseCase *mock.UseCaseMock)
 		wantErr    bool
 		wantCode   codes.Code
 	}{
 		{
 			name:       "invalid order id",
 			req:        &servicepb.OrderCancelRequest{OrderId: 0},
-			setupMocks: func() {},
+			setupMocks: func(_ *minimock.Controller, _ *mock.UseCaseMock) {},
 			wantErr:    true,
 			wantCode:   codes.InvalidArgument,
 		},
 		{
 			name: "order not found",
 			req:  &servicepb.OrderCancelRequest{OrderId: validOrderID},
-			setupMocks: func() {
+			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(model.Order{}, assert.AnError)
 			},
 			wantErr:  true,
@@ -70,7 +66,7 @@ func TestService_OrderCancel(t *testing.T) {
 		{
 			name: "order already cancelled",
 			req:  &servicepb.OrderCancelRequest{OrderId: validOrderID},
-			setupMocks: func() {
+			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				cancelledOrder := order
 				cancelledOrder.Status = string(model.OrderStatusCancelled)
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(cancelledOrder, nil)
@@ -80,7 +76,7 @@ func TestService_OrderCancel(t *testing.T) {
 		{
 			name: "order status payed or failed",
 			req:  &servicepb.OrderCancelRequest{OrderId: validOrderID},
-			setupMocks: func() {
+			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				payedOrder := order
 				payedOrder.Status = string(model.OrderStatusPayed)
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(payedOrder, nil)
@@ -91,7 +87,7 @@ func TestService_OrderCancel(t *testing.T) {
 		{
 			name: "successful cancel",
 			req:  &servicepb.OrderCancelRequest{OrderId: validOrderID},
-			setupMocks: func() {
+			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(order, nil)
 				mockUseCase.CancelReservationMock.Expect(ctx, order).Return(nil)
 				mockUseCase.SetStatusOrderMock.Expect(ctx, model.OrderID(validOrderID), string(model.OrderStatusCancelled)).Return(nil)
@@ -101,7 +97,7 @@ func TestService_OrderCancel(t *testing.T) {
 		{
 			name: "cancel reservation error",
 			req:  &servicepb.OrderCancelRequest{OrderId: validOrderID},
-			setupMocks: func() {
+			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(order, nil)
 				mockUseCase.CancelReservationMock.Expect(ctx, order).Return(assert.AnError)
 			},
@@ -111,7 +107,7 @@ func TestService_OrderCancel(t *testing.T) {
 		{
 			name: "set status order error",
 			req:  &servicepb.OrderCancelRequest{OrderId: validOrderID},
-			setupMocks: func() {
+			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(order, nil)
 				mockUseCase.CancelReservationMock.Expect(ctx, order).Return(nil)
 				mockUseCase.SetStatusOrderMock.Expect(ctx, model.OrderID(validOrderID), string(model.OrderStatusCancelled)).Return(assert.AnError)
@@ -122,11 +118,13 @@ func TestService_OrderCancel(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			mc := minimock.NewController(t)
+			mockUseCase := mock.NewUseCaseMock(mc)
+			tt.setupMocks(mc, mockUseCase)
 
-			tt.setupMocks()
+			svc := NewService(mockUseCase)
 
 			resp, err := svc.OrderCancel(ctx, tt.req)
 			if tt.wantErr {
@@ -227,7 +225,6 @@ func TestService_OrderCreate(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			mc := minimock.NewController(t)
@@ -329,7 +326,6 @@ func TestService_OrderInfo(t *testing.T) {
 }
 
 func TestService_OrderPay(t *testing.T) {
-	t.Parallel()
 	ctx := context.Background()
 
 	tests := []struct {
@@ -421,6 +417,7 @@ func TestService_OrderPay(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			mc := minimock.NewController(t)
 			mockUseCase := mock.NewUseCaseMock(mc)
 
