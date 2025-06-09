@@ -9,6 +9,7 @@ import (
 	order_repository "route256/loms/internal/domain/order/repository"
 	stocks_repository "route256/loms/internal/domain/stocks/repository"
 	"route256/loms/internal/infra/config"
+	"route256/loms/internal/mw"
 	loms_usecase "route256/loms/internal/service/loms"
 	desc "route256/loms/pkg/api/loms/v1"
 
@@ -37,7 +38,11 @@ func main() {
 		log.Fatalf("failed to listen: %v", err)
 	}
 
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			mw.Validate,
+		),
+	)
 	reflection.Register(grpcServer)
 	desc.RegisterLomsServer(grpcServer, lomsService)
 

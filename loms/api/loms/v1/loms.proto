@@ -3,24 +3,24 @@ syntax = "proto3";
 option go_package = "route256/loms/pkg/api/loms/v1;loms";
 
 import "google/protobuf/empty.proto";
+import "validate/validate.proto";
 
 service Loms {
-
   rpc OrderCreate(OrderCreateRequest) returns (OrderCreateResponse) {}
   rpc OrderInfo(OrderInfoRequest) returns (OrderInfoResponse) {}
   rpc OrderPay(OrderPayRequest) returns (google.protobuf.Empty) {}
   rpc OrderCancel(OrderCancelRequest) returns (google.protobuf.Empty) {}
   rpc StocksInfo(StocksInfoRequest) returns (StocksInfoResponse) {}
-
 }
+
 message OrderCreateRequest {
-  int64 user_id = 1;
-  repeated OrderItem items = 2;
+  int64 user_id = 1 [(validate.rules).int64.gt = 0];
+  repeated OrderItem items = 2 [(validate.rules).repeated.min_items = 1];
 }
 
 message OrderItem {
-  int64 sku = 1;
-  uint32 count = 2;
+  int64 sku = 1 [(validate.rules).int64.gt = 0];
+  uint32 count = 2 [(validate.rules).uint32.gt = 0];
 }
 
 message OrderCreateResponse {
@@ -28,7 +28,7 @@ message OrderCreateResponse {
 }
 
 message OrderInfoRequest {
-  int64 order_id = 1;
+  int64 order_id = 1 [(validate.rules).int64.gt = 0];
 }
 
 message OrderInfoResponse {
@@ -38,15 +38,15 @@ message OrderInfoResponse {
 }
 
 message OrderPayRequest {
-  int64 order_id = 1;
+  int64 order_id = 1 [(validate.rules).int64.gt = 0];
 }
 
 message OrderCancelRequest {
-  int64 order_id = 1;
+  int64 order_id = 1 [(validate.rules).int64.gt = 0];
 }
 
 message StocksInfoRequest {
-  int64 sku = 1;
+  int64 sku = 1 [(validate.rules).int64.gt = 0];
 }
 
 message StocksInfoResponse {

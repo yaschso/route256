@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	conn, err := grpc.NewClient(":50051", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(":8083", grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		log.Fatalf("did not connect: %v", err)
 	}
@@ -33,7 +33,7 @@ func main() {
 		Items: []*loms.OrderItem{
 			{
 				Sku:   1076963,
-				Count: 3,
+				Count: 0,
 			},
 			{
 				Sku:   135717466,

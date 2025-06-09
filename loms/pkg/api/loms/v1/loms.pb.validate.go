@@ -57,7 +57,27 @@ func (m *OrderCreateRequest) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for UserId
+	if m.GetUserId() <= 0 {
+		err := OrderCreateRequestValidationError{
+			field:  "UserId",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
+
+	if len(m.GetItems()) < 1 {
+		err := OrderCreateRequestValidationError{
+			field:  "Items",
+			reason: "value must contain at least 1 item(s)",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
 	for idx, item := range m.GetItems() {
 		_, _ = idx, item
@@ -195,9 +215,27 @@ func (m *OrderItem) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for Sku
+	if m.GetSku() <= 0 {
+		err := OrderItemValidationError{
+			field:  "Sku",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
-	// no validation rules for Count
+	if m.GetCount() <= 0 {
+		err := OrderItemValidationError{
+			field:  "Count",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
 	if len(errors) > 0 {
 		return OrderItemMultiError(errors)
@@ -402,7 +440,16 @@ func (m *OrderInfoRequest) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for OrderId
+	if m.GetOrderId() <= 0 {
+		err := OrderInfoRequestValidationError{
+			field:  "OrderId",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
 	if len(errors) > 0 {
 		return OrderInfoRequestMultiError(errors)
@@ -644,7 +691,16 @@ func (m *OrderPayRequest) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for OrderId
+	if m.GetOrderId() <= 0 {
+		err := OrderPayRequestValidationError{
+			field:  "OrderId",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
 	if len(errors) > 0 {
 		return OrderPayRequestMultiError(errors)
@@ -746,7 +802,16 @@ func (m *OrderCancelRequest) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for OrderId
+	if m.GetOrderId() <= 0 {
+		err := OrderCancelRequestValidationError{
+			field:  "OrderId",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
 	if len(errors) > 0 {
 		return OrderCancelRequestMultiError(errors)
@@ -850,7 +915,16 @@ func (m *StocksInfoRequest) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for Sku
+	if m.GetSku() <= 0 {
+		err := StocksInfoRequestValidationError{
+			field:  "Sku",
+			reason: "value must be greater than 0",
+		}
+		if !all {
+			return err
+		}
+		errors = append(errors, err)
+	}
 
 	if len(errors) > 0 {
 		return StocksInfoRequestMultiError(errors)
