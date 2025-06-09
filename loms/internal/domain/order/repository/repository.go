@@ -2,6 +2,7 @@ package order_repository
 
 import (
 	"context"
+	"fmt"
 	"route256/loms/internal/domain/model"
 	"sync"
 )
@@ -31,7 +32,9 @@ func (r *OrderRepository) Create(_ context.Context, userID int64, items []model.
 func (r *OrderRepository) GetByID(_ context.Context, orderid model.OrderID) (*model.Order, error) {
 	r.mx.RLock()
 	defer r.mx.RUnlock()
-
+	if int(orderid-1) >= len(r.orders) {
+		return nil, fmt.Errorf("order with id %d not found", orderid)
+	}
 	return r.orders[orderid-1], nil
 }
 
