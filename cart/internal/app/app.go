@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"route256/cart/internal/app/server"
@@ -11,8 +12,28 @@ import (
 	"route256/cart/internal/infra/config"
 	"route256/cart/internal/infra/http/middlewares"
 	"route256/cart/internal/infra/http/round_trippers"
+	"route256/cart/pkg/api/loms/v1"
 	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
+
+type LomsClient struct {
+	Conn   *grpc.ClientConn
+	Client loms.LomsClient
+}
+
+func NewLomsClient(address string) (*LomsClient, error) {
+	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Fatalf("did not connect: %v", err)
+	}
+
+	return &LomsClient{
+		Client: loms.NewLomsClient(conn),
+	}, nil
+}
 
 type App struct {
 	config *config.Config
@@ -59,17 +80,24 @@ func (app *App) bootstrapHandlers() http.Handler {
 		fmt.Sprintf("http://%s:%s", app.config.ProductService.Host, app.config.ProductService.Port),
 	)
 
-	cartRepository := repository.NewInMemoryRepository()
-	reviewService := service.NewCartService(cartRepository, productService)
+	lomsClient, err := NewLomsClient(
+		fmt.Sprintf("%s:%s", app.config.LomsService.Host, app.config.LomsService.Port),
+	)
+	if err != nil {
+		panic(fmt.Errorf("failed to init LOMS client: %w", err))
+	}
 
-	s := server.NewServer(reviewService)
+	cartRepository := repository.NewInMemoryRepository()
+	cartService := service.NewCartService(cartRepository, productService, lomsClient.Client)
+
+	s := server.NewServer(cartService)
 
 	mx := http.NewServeMux()
 	mx.HandleFunc("POST /user/{user_id}/cart/{sku_id}", s.AddItemHandler)
 	mx.HandleFunc("GET /user/{user_id}/cart", s.GetCartByUserIDHandler)
 	mx.HandleFunc("DELETE /user/{user_id}/cart/{sku_id}", s.RemoveItemHandler)
 	mx.HandleFunc("DELETE /user/{user_id}/cart", s.RemoveCartHandler)
-
+	mx.HandleFunc("POST /checkout/{user_id}", s.CheckoutHandler)
 	h := middlewares.NewTimerMiddleware(mx)
 
 	return h

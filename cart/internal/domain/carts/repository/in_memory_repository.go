@@ -24,7 +24,7 @@ func (r *InMemoryRepository) AddItem(_ context.Context, userid model.UserID, ite
 	defer r.mx.Unlock()
 
 	if _, ok := r.storage[userid]; !ok {
-		r.storage[userid] = &model.Cart{Items: make([]model.CartItem, 0)}
+		r.storage[userid] = &model.Cart{Items: make([]model.CartItem, 0), UserID: userid}
 	}
 
 	for i, existingItem := range r.storage[userid].Items {
@@ -77,4 +77,11 @@ func (r *InMemoryRepository) RemoveCart(_ context.Context, userid model.UserID) 
 	}
 
 	return nil
+}
+
+func (r *InMemoryRepository) Checkout(_ context.Context, _ model.Cart) (int64, error) {
+	r.mx.Lock()
+	defer r.mx.Unlock()
+
+	return 0, nil
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"route256/cart/internal/domain/carts/service/mock"
 	"route256/cart/internal/domain/model"
+	"route256/cart/pkg/api/loms/v1"
 	"testing"
 
 	"fortio.org/safecast"
@@ -141,8 +142,6 @@ func TestCartService_GetCart(t *testing.T) {
 			}
 			got, err := s.GetCart(tt.args.ctx, tt.args.userid)
 			tt.wantErr(t, err, "check error", err, tt.wantErr)
-			//t.Log("got", got)
-			//t.Log("tt.want", tt.want)
 			assert.Equal(t, tt.want, got, "check result")
 
 		})
@@ -155,15 +154,18 @@ func TestCartService_AddItem(t *testing.T) {
 	ctx := context.Background()
 	mc := minimock.NewController(t)
 
+	mockLomsClient := mock.NewLomsClientMock(mc)
+
 	testUserID := model.UserID(1)
 	testItem := model.CartItem{
-		Sku:   1,
+		Sku:   2956315,
 		Count: 1,
 	}
 
 	type fields struct {
 		repository     Repository
 		productService ProductService
+		lomsClient     LomsClient
 	}
 	type args struct {
 		ctx    context.Context
@@ -185,6 +187,7 @@ func TestCartService_AddItem(t *testing.T) {
 					Expect(ctx, testUserID, testItem).
 					Return(nil),
 				productService: &ProductServiceFake{},
+				lomsClient:     mockLomsClient,
 			},
 			args: args{
 				ctx:    ctx,
@@ -199,6 +202,7 @@ func TestCartService_AddItem(t *testing.T) {
 			fields: fields{
 				repository:     mock.NewRepositoryMock(mc),
 				productService: &ProductServiceFake{},
+				lomsClient:     mockLomsClient,
 			},
 			args: args{
 				ctx:    ctx,
@@ -209,13 +213,23 @@ func TestCartService_AddItem(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+
+			if tt.name == "success" {
+				skuConverted, _ := safecast.Convert[int64](testItem.Sku)
+				mockLomsClient.StocksInfoMock.
+					Expect(ctx, &loms.StocksInfoRequest{Sku: skuConverted}).
+					Return(&loms.StocksInfoResponse{Count: 10}, nil)
+			}
 
 			s := &CartService{
 				repository:     tt.fields.repository,
 				productService: tt.fields.productService,
+				lomsClient:     tt.fields.lomsClient,
 			}
+
 			err := s.AddItem(tt.args.ctx, tt.args.userid, tt.args.item)
 			tt.wantErr(t, err, "check error", err, tt.wantErr)
 		})
