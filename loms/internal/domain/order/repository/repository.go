@@ -39,8 +39,8 @@ func (r *OrderRepository) GetByID(_ context.Context, orderid model.OrderID) (*mo
 }
 
 func (r *OrderRepository) SetStatus(_ context.Context, orderid model.OrderID, status string) error {
-	r.mx.RLock()
-	defer r.mx.RUnlock()
+	r.mx.Lock()
+	defer r.mx.Unlock()
 
 	r.orders[orderid-1].Status = status
 

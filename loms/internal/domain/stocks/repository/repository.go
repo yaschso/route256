@@ -40,8 +40,8 @@ func NewStocksRepository() (*StocksRepository, error) {
 }
 
 func (r *StocksRepository) GetBySKU(_ context.Context, sku model.SKU) (*model.StockItem, error) {
-	r.mx.Lock()
-	defer r.mx.Unlock()
+	r.mx.RLock()
+	defer r.mx.RUnlock()
 	result, ok := r.items[sku]
 	if !ok {
 		return nil, errors.New("sku not found")
