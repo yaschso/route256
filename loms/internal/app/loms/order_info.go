@@ -3,6 +3,7 @@ package loms
 import (
 	"context"
 	"route256/loms/internal/domain/model"
+	"sort"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -20,6 +21,10 @@ func (s *Service) OrderInfo(ctx context.Context, req *servicepb.OrderInfoRequest
 	if err != nil {
 		return nil, status.Error(codes.NotFound, err.Error())
 	}
+
+	sort.Slice(order.Items, func(i, j int) bool {
+		return order.Items[i].Sku < order.Items[j].Sku
+	})
 
 	grpcItems := make([]*servicepb.OrderItem, 0, len(order.Items))
 	for _, item := range order.Items {
