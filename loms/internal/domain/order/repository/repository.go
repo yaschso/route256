@@ -42,6 +42,9 @@ func (r *OrderRepository) SetStatus(_ context.Context, orderid model.OrderID, st
 	r.mx.Lock()
 	defer r.mx.Unlock()
 
+	if int(orderid-1) >= len(r.orders) {
+		return fmt.Errorf("order with id %d not found", orderid)
+	}
 	r.orders[orderid-1].Status = status
 
 	return nil
