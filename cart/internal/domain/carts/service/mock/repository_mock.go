@@ -26,6 +26,13 @@ type RepositoryMock struct {
 	beforeAddItemCounter uint64
 	AddItemMock          mRepositoryMockAddItem
 
+	funcCheckout          func(ctx context.Context, cart model.Cart) (i1 int64, err error)
+	funcCheckoutOrigin    string
+	inspectFuncCheckout   func(ctx context.Context, cart model.Cart)
+	afterCheckoutCounter  uint64
+	beforeCheckoutCounter uint64
+	CheckoutMock          mRepositoryMockCheckout
+
 	funcGetCart          func(ctx context.Context, userid model.UserID) (cp1 *model.Cart, err error)
 	funcGetCartOrigin    string
 	inspectFuncGetCart   func(ctx context.Context, userid model.UserID)
@@ -58,6 +65,9 @@ func NewRepositoryMock(t minimock.Tester) *RepositoryMock {
 
 	m.AddItemMock = mRepositoryMockAddItem{mock: m}
 	m.AddItemMock.callArgs = []*RepositoryMockAddItemParams{}
+
+	m.CheckoutMock = mRepositoryMockCheckout{mock: m}
+	m.CheckoutMock.callArgs = []*RepositoryMockCheckoutParams{}
 
 	m.GetCartMock = mRepositoryMockGetCart{mock: m}
 	m.GetCartMock.callArgs = []*RepositoryMockGetCartParams{}
@@ -443,6 +453,349 @@ func (m *RepositoryMock) MinimockAddItemInspect() {
 	if !m.AddItemMock.invocationsDone() && afterAddItemCounter > 0 {
 		m.t.Errorf("Expected %d calls to RepositoryMock.AddItem at\n%s but found %d calls",
 			mm_atomic.LoadUint64(&m.AddItemMock.expectedInvocations), m.AddItemMock.expectedInvocationsOrigin, afterAddItemCounter)
+	}
+}
+
+type mRepositoryMockCheckout struct {
+	optional           bool
+	mock               *RepositoryMock
+	defaultExpectation *RepositoryMockCheckoutExpectation
+	expectations       []*RepositoryMockCheckoutExpectation
+
+	callArgs []*RepositoryMockCheckoutParams
+	mutex    sync.RWMutex
+
+	expectedInvocations       uint64
+	expectedInvocationsOrigin string
+}
+
+// RepositoryMockCheckoutExpectation specifies expectation struct of the Repository.Checkout
+type RepositoryMockCheckoutExpectation struct {
+	mock               *RepositoryMock
+	params             *RepositoryMockCheckoutParams
+	paramPtrs          *RepositoryMockCheckoutParamPtrs
+	expectationOrigins RepositoryMockCheckoutExpectationOrigins
+	results            *RepositoryMockCheckoutResults
+	returnOrigin       string
+	Counter            uint64
+}
+
+// RepositoryMockCheckoutParams contains parameters of the Repository.Checkout
+type RepositoryMockCheckoutParams struct {
+	ctx  context.Context
+	cart model.Cart
+}
+
+// RepositoryMockCheckoutParamPtrs contains pointers to parameters of the Repository.Checkout
+type RepositoryMockCheckoutParamPtrs struct {
+	ctx  *context.Context
+	cart *model.Cart
+}
+
+// RepositoryMockCheckoutResults contains results of the Repository.Checkout
+type RepositoryMockCheckoutResults struct {
+	i1  int64
+	err error
+}
+
+// RepositoryMockCheckoutOrigins contains origins of expectations of the Repository.Checkout
+type RepositoryMockCheckoutExpectationOrigins struct {
+	origin     string
+	originCtx  string
+	originCart string
+}
+
+// Marks this method to be optional. The default behavior of any method with Return() is '1 or more', meaning
+// the test will fail minimock's automatic final call check if the mocked method was not called at least once.
+// Optional() makes method check to work in '0 or more' mode.
+// It is NOT RECOMMENDED to use this option unless you really need it, as default behaviour helps to
+// catch the problems when the expected method call is totally skipped during test run.
+func (mmCheckout *mRepositoryMockCheckout) Optional() *mRepositoryMockCheckout {
+	mmCheckout.optional = true
+	return mmCheckout
+}
+
+// Expect sets up expected params for Repository.Checkout
+func (mmCheckout *mRepositoryMockCheckout) Expect(ctx context.Context, cart model.Cart) *mRepositoryMockCheckout {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &RepositoryMockCheckoutExpectation{}
+	}
+
+	if mmCheckout.defaultExpectation.paramPtrs != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by ExpectParams functions")
+	}
+
+	mmCheckout.defaultExpectation.params = &RepositoryMockCheckoutParams{ctx, cart}
+	mmCheckout.defaultExpectation.expectationOrigins.origin = minimock.CallerInfo(1)
+	for _, e := range mmCheckout.expectations {
+		if minimock.Equal(e.params, mmCheckout.defaultExpectation.params) {
+			mmCheckout.mock.t.Fatalf("Expectation set by When has same params: %#v", *mmCheckout.defaultExpectation.params)
+		}
+	}
+
+	return mmCheckout
+}
+
+// ExpectCtxParam1 sets up expected param ctx for Repository.Checkout
+func (mmCheckout *mRepositoryMockCheckout) ExpectCtxParam1(ctx context.Context) *mRepositoryMockCheckout {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &RepositoryMockCheckoutExpectation{}
+	}
+
+	if mmCheckout.defaultExpectation.params != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Expect")
+	}
+
+	if mmCheckout.defaultExpectation.paramPtrs == nil {
+		mmCheckout.defaultExpectation.paramPtrs = &RepositoryMockCheckoutParamPtrs{}
+	}
+	mmCheckout.defaultExpectation.paramPtrs.ctx = &ctx
+	mmCheckout.defaultExpectation.expectationOrigins.originCtx = minimock.CallerInfo(1)
+
+	return mmCheckout
+}
+
+// ExpectCartParam2 sets up expected param cart for Repository.Checkout
+func (mmCheckout *mRepositoryMockCheckout) ExpectCartParam2(cart model.Cart) *mRepositoryMockCheckout {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &RepositoryMockCheckoutExpectation{}
+	}
+
+	if mmCheckout.defaultExpectation.params != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Expect")
+	}
+
+	if mmCheckout.defaultExpectation.paramPtrs == nil {
+		mmCheckout.defaultExpectation.paramPtrs = &RepositoryMockCheckoutParamPtrs{}
+	}
+	mmCheckout.defaultExpectation.paramPtrs.cart = &cart
+	mmCheckout.defaultExpectation.expectationOrigins.originCart = minimock.CallerInfo(1)
+
+	return mmCheckout
+}
+
+// Inspect accepts an inspector function that has same arguments as the Repository.Checkout
+func (mmCheckout *mRepositoryMockCheckout) Inspect(f func(ctx context.Context, cart model.Cart)) *mRepositoryMockCheckout {
+	if mmCheckout.mock.inspectFuncCheckout != nil {
+		mmCheckout.mock.t.Fatalf("Inspect function is already set for RepositoryMock.Checkout")
+	}
+
+	mmCheckout.mock.inspectFuncCheckout = f
+
+	return mmCheckout
+}
+
+// Return sets up results that will be returned by Repository.Checkout
+func (mmCheckout *mRepositoryMockCheckout) Return(i1 int64, err error) *RepositoryMock {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Set")
+	}
+
+	if mmCheckout.defaultExpectation == nil {
+		mmCheckout.defaultExpectation = &RepositoryMockCheckoutExpectation{mock: mmCheckout.mock}
+	}
+	mmCheckout.defaultExpectation.results = &RepositoryMockCheckoutResults{i1, err}
+	mmCheckout.defaultExpectation.returnOrigin = minimock.CallerInfo(1)
+	return mmCheckout.mock
+}
+
+// Set uses given function f to mock the Repository.Checkout method
+func (mmCheckout *mRepositoryMockCheckout) Set(f func(ctx context.Context, cart model.Cart) (i1 int64, err error)) *RepositoryMock {
+	if mmCheckout.defaultExpectation != nil {
+		mmCheckout.mock.t.Fatalf("Default expectation is already set for the Repository.Checkout method")
+	}
+
+	if len(mmCheckout.expectations) > 0 {
+		mmCheckout.mock.t.Fatalf("Some expectations are already set for the Repository.Checkout method")
+	}
+
+	mmCheckout.mock.funcCheckout = f
+	mmCheckout.mock.funcCheckoutOrigin = minimock.CallerInfo(1)
+	return mmCheckout.mock
+}
+
+// When sets expectation for the Repository.Checkout which will trigger the result defined by the following
+// Then helper
+func (mmCheckout *mRepositoryMockCheckout) When(ctx context.Context, cart model.Cart) *RepositoryMockCheckoutExpectation {
+	if mmCheckout.mock.funcCheckout != nil {
+		mmCheckout.mock.t.Fatalf("RepositoryMock.Checkout mock is already set by Set")
+	}
+
+	expectation := &RepositoryMockCheckoutExpectation{
+		mock:               mmCheckout.mock,
+		params:             &RepositoryMockCheckoutParams{ctx, cart},
+		expectationOrigins: RepositoryMockCheckoutExpectationOrigins{origin: minimock.CallerInfo(1)},
+	}
+	mmCheckout.expectations = append(mmCheckout.expectations, expectation)
+	return expectation
+}
+
+// Then sets up Repository.Checkout return parameters for the expectation previously defined by the When method
+func (e *RepositoryMockCheckoutExpectation) Then(i1 int64, err error) *RepositoryMock {
+	e.results = &RepositoryMockCheckoutResults{i1, err}
+	return e.mock
+}
+
+// Times sets number of times Repository.Checkout should be invoked
+func (mmCheckout *mRepositoryMockCheckout) Times(n uint64) *mRepositoryMockCheckout {
+	if n == 0 {
+		mmCheckout.mock.t.Fatalf("Times of RepositoryMock.Checkout mock can not be zero")
+	}
+	mm_atomic.StoreUint64(&mmCheckout.expectedInvocations, n)
+	mmCheckout.expectedInvocationsOrigin = minimock.CallerInfo(1)
+	return mmCheckout
+}
+
+func (mmCheckout *mRepositoryMockCheckout) invocationsDone() bool {
+	if len(mmCheckout.expectations) == 0 && mmCheckout.defaultExpectation == nil && mmCheckout.mock.funcCheckout == nil {
+		return true
+	}
+
+	totalInvocations := mm_atomic.LoadUint64(&mmCheckout.mock.afterCheckoutCounter)
+	expectedInvocations := mm_atomic.LoadUint64(&mmCheckout.expectedInvocations)
+
+	return totalInvocations > 0 && (expectedInvocations == 0 || expectedInvocations == totalInvocations)
+}
+
+// Checkout implements mm_service.Repository
+func (mmCheckout *RepositoryMock) Checkout(ctx context.Context, cart model.Cart) (i1 int64, err error) {
+	mm_atomic.AddUint64(&mmCheckout.beforeCheckoutCounter, 1)
+	defer mm_atomic.AddUint64(&mmCheckout.afterCheckoutCounter, 1)
+
+	mmCheckout.t.Helper()
+
+	if mmCheckout.inspectFuncCheckout != nil {
+		mmCheckout.inspectFuncCheckout(ctx, cart)
+	}
+
+	mm_params := RepositoryMockCheckoutParams{ctx, cart}
+
+	// Record call args
+	mmCheckout.CheckoutMock.mutex.Lock()
+	mmCheckout.CheckoutMock.callArgs = append(mmCheckout.CheckoutMock.callArgs, &mm_params)
+	mmCheckout.CheckoutMock.mutex.Unlock()
+
+	for _, e := range mmCheckout.CheckoutMock.expectations {
+		if minimock.Equal(*e.params, mm_params) {
+			mm_atomic.AddUint64(&e.Counter, 1)
+			return e.results.i1, e.results.err
+		}
+	}
+
+	if mmCheckout.CheckoutMock.defaultExpectation != nil {
+		mm_atomic.AddUint64(&mmCheckout.CheckoutMock.defaultExpectation.Counter, 1)
+		mm_want := mmCheckout.CheckoutMock.defaultExpectation.params
+		mm_want_ptrs := mmCheckout.CheckoutMock.defaultExpectation.paramPtrs
+
+		mm_got := RepositoryMockCheckoutParams{ctx, cart}
+
+		if mm_want_ptrs != nil {
+
+			if mm_want_ptrs.ctx != nil && !minimock.Equal(*mm_want_ptrs.ctx, mm_got.ctx) {
+				mmCheckout.t.Errorf("RepositoryMock.Checkout got unexpected parameter ctx, expected at\n%s:\nwant: %#v\n got: %#v%s\n",
+					mmCheckout.CheckoutMock.defaultExpectation.expectationOrigins.originCtx, *mm_want_ptrs.ctx, mm_got.ctx, minimock.Diff(*mm_want_ptrs.ctx, mm_got.ctx))
+			}
+
+			if mm_want_ptrs.cart != nil && !minimock.Equal(*mm_want_ptrs.cart, mm_got.cart) {
+				mmCheckout.t.Errorf("RepositoryMock.Checkout got unexpected parameter cart, expected at\n%s:\nwant: %#v\n got: %#v%s\n",
+					mmCheckout.CheckoutMock.defaultExpectation.expectationOrigins.originCart, *mm_want_ptrs.cart, mm_got.cart, minimock.Diff(*mm_want_ptrs.cart, mm_got.cart))
+			}
+
+		} else if mm_want != nil && !minimock.Equal(*mm_want, mm_got) {
+			mmCheckout.t.Errorf("RepositoryMock.Checkout got unexpected parameters, expected at\n%s:\nwant: %#v\n got: %#v%s\n",
+				mmCheckout.CheckoutMock.defaultExpectation.expectationOrigins.origin, *mm_want, mm_got, minimock.Diff(*mm_want, mm_got))
+		}
+
+		mm_results := mmCheckout.CheckoutMock.defaultExpectation.results
+		if mm_results == nil {
+			mmCheckout.t.Fatal("No results are set for the RepositoryMock.Checkout")
+		}
+		return (*mm_results).i1, (*mm_results).err
+	}
+	if mmCheckout.funcCheckout != nil {
+		return mmCheckout.funcCheckout(ctx, cart)
+	}
+	mmCheckout.t.Fatalf("Unexpected call to RepositoryMock.Checkout. %v %v", ctx, cart)
+	return
+}
+
+// CheckoutAfterCounter returns a count of finished RepositoryMock.Checkout invocations
+func (mmCheckout *RepositoryMock) CheckoutAfterCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmCheckout.afterCheckoutCounter)
+}
+
+// CheckoutBeforeCounter returns a count of RepositoryMock.Checkout invocations
+func (mmCheckout *RepositoryMock) CheckoutBeforeCounter() uint64 {
+	return mm_atomic.LoadUint64(&mmCheckout.beforeCheckoutCounter)
+}
+
+// Calls returns a list of arguments used in each call to RepositoryMock.Checkout.
+// The list is in the same order as the calls were made (i.e. recent calls have a higher index)
+func (mmCheckout *mRepositoryMockCheckout) Calls() []*RepositoryMockCheckoutParams {
+	mmCheckout.mutex.RLock()
+
+	argCopy := make([]*RepositoryMockCheckoutParams, len(mmCheckout.callArgs))
+	copy(argCopy, mmCheckout.callArgs)
+
+	mmCheckout.mutex.RUnlock()
+
+	return argCopy
+}
+
+// MinimockCheckoutDone returns true if the count of the Checkout invocations corresponds
+// the number of defined expectations
+func (m *RepositoryMock) MinimockCheckoutDone() bool {
+	if m.CheckoutMock.optional {
+		// Optional methods provide '0 or more' call count restriction.
+		return true
+	}
+
+	for _, e := range m.CheckoutMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			return false
+		}
+	}
+
+	return m.CheckoutMock.invocationsDone()
+}
+
+// MinimockCheckoutInspect logs each unmet expectation
+func (m *RepositoryMock) MinimockCheckoutInspect() {
+	for _, e := range m.CheckoutMock.expectations {
+		if mm_atomic.LoadUint64(&e.Counter) < 1 {
+			m.t.Errorf("Expected call to RepositoryMock.Checkout at\n%s with params: %#v", e.expectationOrigins.origin, *e.params)
+		}
+	}
+
+	afterCheckoutCounter := mm_atomic.LoadUint64(&m.afterCheckoutCounter)
+	// if default expectation was set then invocations count should be greater than zero
+	if m.CheckoutMock.defaultExpectation != nil && afterCheckoutCounter < 1 {
+		if m.CheckoutMock.defaultExpectation.params == nil {
+			m.t.Errorf("Expected call to RepositoryMock.Checkout at\n%s", m.CheckoutMock.defaultExpectation.returnOrigin)
+		} else {
+			m.t.Errorf("Expected call to RepositoryMock.Checkout at\n%s with params: %#v", m.CheckoutMock.defaultExpectation.expectationOrigins.origin, *m.CheckoutMock.defaultExpectation.params)
+		}
+	}
+	// if func was set then invocations count should be greater than zero
+	if m.funcCheckout != nil && afterCheckoutCounter < 1 {
+		m.t.Errorf("Expected call to RepositoryMock.Checkout at\n%s", m.funcCheckoutOrigin)
+	}
+
+	if !m.CheckoutMock.invocationsDone() && afterCheckoutCounter > 0 {
+		m.t.Errorf("Expected %d calls to RepositoryMock.Checkout at\n%s but found %d calls",
+			mm_atomic.LoadUint64(&m.CheckoutMock.expectedInvocations), m.CheckoutMock.expectedInvocationsOrigin, afterCheckoutCounter)
 	}
 }
 
@@ -1510,6 +1863,8 @@ func (m *RepositoryMock) MinimockFinish() {
 		if !m.minimockDone() {
 			m.MinimockAddItemInspect()
 
+			m.MinimockCheckoutInspect()
+
 			m.MinimockGetCartInspect()
 
 			m.MinimockRemoveCartInspect()
@@ -1539,6 +1894,7 @@ func (m *RepositoryMock) minimockDone() bool {
 	done := true
 	return done &&
 		m.MinimockAddItemDone() &&
+		m.MinimockCheckoutDone() &&
 		m.MinimockGetCartDone() &&
 		m.MinimockRemoveCartDone() &&
 		m.MinimockRemoveItemDone()

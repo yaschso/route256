@@ -3,7 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
+	"log"
 	"route256/cart/internal/domain/model"
+	"route256/cart/pkg/api/loms/v1"
+
+	"fortio.org/safecast"
 )
 
 //go:generate minimock -i Repository -o ./mock -s _mock.go
@@ -12,25 +16,47 @@ type Repository interface {
 	GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error)
 	RemoveItem(ctx context.Context, userid model.UserID, sku model.Sku) error
 	RemoveCart(ctx context.Context, userid model.UserID) error
+	Checkout(ctx context.Context, cart model.Cart) (int64, error)
 }
 
 type ProductService interface {
 	GetProductBySku(ctx context.Context, sku model.Sku) (*model.Product, error)
 }
 
+//go:generate minimock -i LomsClient -o ./mock -s _mock.go
+type LomsClient interface {
+	loms.LomsClient
+}
+
 type CartService struct {
 	repository     Repository
 	productService ProductService
+	lomsClient     LomsClient
 }
 
-func NewCartService(repository Repository, productService ProductService) *CartService {
-	return &CartService{repository: repository, productService: productService}
+func NewCartService(repository Repository, productService ProductService, lomsClient LomsClient) *CartService {
+	return &CartService{repository: repository, productService: productService, lomsClient: lomsClient}
 }
 
 func (s *CartService) AddItem(ctx context.Context, userid model.UserID, item model.CartItem) error {
 	_, err := s.productService.GetProductBySku(ctx, item.Sku)
 	if err != nil {
 		return fmt.Errorf("productService.GetProductBySku: %w", err)
+	}
+
+	Sku64, err := safecast.Convert[int64](item.Sku)
+	if err != nil {
+		log.Fatalf("safecast.Convert[Sku]: %v", err)
+	}
+
+	response, err := s.lomsClient.StocksInfo(ctx, &loms.StocksInfoRequest{
+		Sku: Sku64,
+	})
+	if err != nil {
+		return fmt.Errorf("loms.StocksInfo: %w", err)
+	}
+	if response.Count < item.Count {
+		return model.ErrProductNotFound
 	}
 
 	err = s.repository.AddItem(ctx, userid, item)
@@ -78,4 +104,41 @@ func (s *CartService) RemoveCart(ctx context.Context, userid model.UserID) error
 		return fmt.Errorf("repository.RemoveCart: %w", err)
 	}
 	return nil
+}
+
+func (s *CartService) Checkout(ctx context.Context, cart model.Cart) (int64, error) {
+
+	var orderItems []*loms.OrderItem
+	for _, item := range cart.Items {
+		Sku64, err := safecast.Convert[int64](item.Sku)
+		if err != nil {
+			log.Fatalf("safecast.Convert[Sku]: %v", err)
+		}
+		orderItems = append(orderItems, &loms.OrderItem{
+			Sku:   Sku64,
+			Count: item.Count,
+		})
+	}
+	userID64, err := safecast.Convert[int64](cart.UserID)
+	if err != nil {
+		log.Fatalf("safecast.Convert[UserId]: %v", err)
+	}
+
+	response, err := s.lomsClient.OrderCreate(ctx, &loms.OrderCreateRequest{
+		UserId: userID64,
+		Items:  orderItems,
+	})
+
+	orderID := response.OrderId
+
+	if err != nil || orderID < 1 {
+		return 0, fmt.Errorf("failed to create order in LOMS: %w", err)
+	}
+
+	err = s.repository.RemoveCart(ctx, cart.UserID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to remove cart after order creation: %w", err)
+	}
+
+	return orderID, nil
 }

@@ -10,6 +10,7 @@ type CartService interface {
 	RemoveItem(ctx context.Context, userid model.UserID, sku model.Sku) error
 	GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error)
 	RemoveCart(ctx context.Context, userid model.UserID) error
+	Checkout(ctx context.Context, cart model.Cart) (int64, error)
 }
 
 type Server struct {
