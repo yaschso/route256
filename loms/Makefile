@@ -2,7 +2,7 @@ BINDIR=${CURDIR}/bin
 PACKAGE=route256/loms
 MIGRATIONS_FOLDER	:= ${CURDIR}/loms/db/migrations/
 LOCAL_DB_NAME		:= loms_db
-LOCAL_DB_DSN		:= postgresql://loms-user:loms-password@127.0.0.1:5432/loms_db?sslmode=disable
+LOCAL_DB_DSN		:= postgresql://loms-user:loms-password@postgres-master:5432/loms_db?sslmode=disable
 
 install-goose:
 	$(info Installing goose binary into [$(BINDIR)]...)
