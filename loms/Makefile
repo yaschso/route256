@@ -1,8 +1,10 @@
 BINDIR=${CURDIR}/bin
 PACKAGE=route256/loms
-MIGRATIONS_FOLDER	:= ${CURDIR}/loms/db/migrations/
-LOCAL_DB_NAME		:= loms_db
-LOCAL_DB_DSN		:= postgresql://loms-user:loms-password@postgres-master:5432/loms_db?sslmode=disable
+MIGRATIONS_FOLDER		:= ${CURDIR}/loms/db/migrations/
+LOCAL_MIGRATIONS_FOLDER	:= ./db/migrations/
+LOCAL_DB_NAME			:= loms_db
+LOCAL_DB_DSN			:= postgresql://loms-user:loms-password@127.0.0.1:5432/loms_db?sslmode=disable
+DB_DSN					:= postgresql://loms-user:loms-password@postgres-master:5432/loms_db?sslmode=disable
 
 install-goose:
 	$(info Installing goose binary into [$(BINDIR)]...)
@@ -36,7 +38,8 @@ build: bindir
 .PHONY: run-migrations
 run-migrations:
 	GOBIN=$(BINDIR) go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
-	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" up
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(DB_DSN)" up
+	#$(BINDIR)/goose -dir $(LOCAL_MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" up
 
 generate-test-cover:
 	go test -count=2 -covermode=count -coverpkg=./internal/... -coverprofile=cover.out.tmp ./...
