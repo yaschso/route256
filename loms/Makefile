@@ -35,7 +35,7 @@ build: bindir
 
 .PHONY: run-migrations
 run-migrations:
-	echo "run migrations"
+	GOBIN=$(BINDIR) go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
 	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" up
 
 generate-test-cover:
