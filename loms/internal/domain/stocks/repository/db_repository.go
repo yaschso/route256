@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"route256/loms/internal/domain/model"
 	"route256/loms/internal/infra/postgres"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -59,9 +60,9 @@ func (r *PGXStocksRepository) Reserve(ctx context.Context, order model.Order) er
 
 	rows, err := tx.Query(ctx,
 		`SELECT sku, total_count, reserved
-         FROM stocks
-         WHERE sku = ANY($1)
-         FOR UPDATE`,
+		 FROM stocks
+		 WHERE sku = ANY($1)
+		 FOR UPDATE`,
 		skus,
 	)
 	if err != nil {
@@ -73,7 +74,7 @@ func (r *PGXStocksRepository) Reserve(ctx context.Context, order model.Order) er
 	for rows.Next() {
 		var sku int64
 		var totalCount, reserved uint32
-		if err := rows.Scan(&sku, &totalCount, &reserved); err != nil {
+		if err = rows.Scan(&sku, &totalCount, &reserved); err != nil {
 			return fmt.Errorf("scan stock row: %w", err)
 		}
 
@@ -81,7 +82,7 @@ func (r *PGXStocksRepository) Reserve(ctx context.Context, order model.Order) er
 		available := totalCount - reserved
 		if available < item.Count {
 			return fmt.Errorf("not enough stock for SKU %d (requested %d, available %d)",
-				item.Sku, item.Count, available)
+				sku, item.Count, available)
 		}
 
 		foundSkus[sku] = struct{}{}
@@ -95,41 +96,51 @@ func (r *PGXStocksRepository) Reserve(ctx context.Context, order model.Order) er
 		}
 	}
 
-	updateData := make([]struct {
-		Sku   int64
-		Count uint32
-	}, 0, len(order.Items))
+	var updateQuery strings.Builder
+	updateQuery.WriteString(`
+		UPDATE stocks
+		SET reserved = reserved + tmp.count
+		FROM (VALUES `)
 
-	for _, item := range order.Items {
-		updateData = append(updateData, struct {
-			Sku   int64
-			Count uint32
-		}{
-			Sku:   item.Sku,
-			Count: item.Count,
-		})
+	values := make([]interface{}, 0, len(foundSkus)*2)
+	i := 0
+	for sku := range foundSkus {
+		if i > 0 {
+			updateQuery.WriteString(", ")
+		}
+		updateQuery.WriteString(fmt.Sprintf("($%d::bigint, $%d::int)", i*2+1, i*2+2))
+		item := skuToItem[sku]
+		values = append(values, sku, item.Count)
+		i++
 	}
 
-	updatedSkus := make(map[int64]struct{}, len(updateData))
-	for _, data := range updateData {
-		var updatedSku int64
-		err := tx.QueryRow(ctx,
-			`UPDATE stocks
-             SET reserved = reserved + $1
-             WHERE sku = $2 AND total_count - reserved >= $1
-             RETURNING sku`,
-			data.Count, data.Sku,
-		).Scan(&updatedSku)
+	updateQuery.WriteString(`
+		) AS tmp(sku, count)
+		WHERE stocks.sku = tmp.sku::bigint
+		AND stocks.total_count - stocks.reserved >= tmp.count
+		RETURNING stocks.sku`)
 
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				item := skuToItem[data.Sku]
-				return fmt.Errorf("concurrent modification: not enough stock for SKU %d", item.Sku)
-			}
-			return fmt.Errorf("update stock: %w", err)
+	rows, err = tx.Query(ctx, updateQuery.String(), values...)
+	if err != nil {
+		return fmt.Errorf("batch update stocks: %w", err)
+	}
+	defer rows.Close()
+
+	updatedSkus := make(map[int64]struct{})
+	for rows.Next() {
+		var sku int64
+		if err := rows.Scan(&sku); err != nil {
+			return fmt.Errorf("scan updated sku: %w", err)
 		}
+		updatedSkus[sku] = struct{}{}
+	}
 
-		updatedSkus[updatedSku] = struct{}{}
+	if len(updatedSkus) != len(foundSkus) {
+		for sku := range foundSkus {
+			if _, exists := updatedSkus[sku]; !exists {
+				return fmt.Errorf("concurrent modification: stock for SKU %d changed during update", sku)
+			}
+		}
 	}
 
 	return tx.Commit(ctx)
