@@ -7,19 +7,19 @@ service:
 #  host: localhost
 #  port: 6831
 
-#db_master:
-#  host: localhost
-#  port: 5432
-#  user: loms-user
-#  password: loms-password
-#  db_name: loms_db
+db_master:
+  host: postgres-master
+  port: 5432
+  user: loms-user
+  password: loms-password
+  db_name: loms_db
 
-#db_replica:
-#  host: localhost
-#  port: 5433
-#  user: loms-user
-#  password: loms-password
-#  db_name: loms_db
+db_replica:
+  host: postgres-replica
+  port: 5433
+  user: loms-user
+  password: loms-password
+  db_name: loms_db
 
 #kafka:
 #  host: localhost

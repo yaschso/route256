@@ -11,6 +11,7 @@ import (
 	order_repository "route256/loms/internal/domain/order/repository"
 	stocks_repository "route256/loms/internal/domain/stocks/repository"
 	"route256/loms/internal/infra/config"
+	"route256/loms/internal/infra/postgres"
 	"route256/loms/internal/mw"
 	loms_usecase "route256/loms/internal/service/loms"
 	desc "route256/loms/pkg/api/loms/v1"
@@ -29,11 +30,17 @@ func main() {
 		log.Fatal(err)
 	}
 
-	orderRepo := order_repository.NewOrderRepository()
-	stockRepo, err := stocks_repository.NewStocksRepository()
+	writePool, err := postgres.CreatePool(*c)
 	if err != nil {
-		log.Fatalf("failed to create stocks repository: %v", err)
+		log.Fatal(err)
 	}
+	readPoolMaster, err := postgres.CreatePool(*c)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	orderRepo := order_repository.NewPgxOrderRepository(writePool, readPoolMaster)
+	stockRepo := stocks_repository.NewPgxStocksRepository(writePool, readPoolMaster)
 
 	useCase := loms_usecase.NewService(orderRepo, stockRepo)
 

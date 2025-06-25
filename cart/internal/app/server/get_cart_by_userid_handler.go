@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	"sort"
 	"strconv"
 )
 
@@ -66,6 +67,10 @@ func (s *Server) GetCartByUserIDHandler(w http.ResponseWriter, r *http.Request) 
 		})
 		response.TotalPrice += item.Price * item.Count
 	}
+
+	sort.Slice(response.Items, func(i, j int) bool {
+		return response.Items[i].Sku < response.Items[j].Sku
+	})
 
 	w.Header().Add("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)

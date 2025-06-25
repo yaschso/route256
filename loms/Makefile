@@ -1,5 +1,33 @@
 BINDIR=${CURDIR}/bin
 PACKAGE=route256/loms
+MIGRATIONS_FOLDER		:= ${CURDIR}/loms/db/migrations/
+LOCAL_MIGRATIONS_FOLDER	:= ./db/migrations/
+LOCAL_DB_NAME			:= loms_db
+LOCAL_DB_DSN			:= postgresql://loms-user:loms-password@127.0.0.1:5432/loms_db?sslmode=disable
+DB_DSN					:= postgresql://loms-user:loms-password@postgres-master:5432/loms_db?sslmode=disable
+
+install-goose:
+	$(info Installing goose binary into [$(BINDIR)]...)
+	GOBIN=$(BINDIR) go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
+
+db-create-migration:
+	#$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) create -s $(n) sql
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) create $(n) sql
+
+db-migrate:
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" up
+	# make db-gen-structure
+
+db-migrate-down:
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" down
+	# make db-gen-structure
+
+db-reset-local:
+	psql -c "drop database if exists \"$(LOCAL_DB_NAME)\""
+	psql -c "create database \"$(LOCAL_DB_NAME)\""
+	make db-migrate
+
+#
 
 bindir:
 	mkdir -p ${BINDIR}
@@ -7,8 +35,11 @@ bindir:
 build: bindir
 	echo "build loms"
 
+.PHONY: run-migrations
 run-migrations:
-	echo "run migrations"
+	GOBIN=$(BINDIR) go install github.com/pressly/goose/v3/cmd/goose@v3.24.1
+	$(BINDIR)/goose -dir $(MIGRATIONS_FOLDER) postgres "$(DB_DSN)" up
+	#$(BINDIR)/goose -dir $(LOCAL_MIGRATIONS_FOLDER) postgres "$(LOCAL_DB_DSN)" up
 
 generate-test-cover:
 	go test -count=2 -covermode=count -coverpkg=./internal/... -coverprofile=cover.out.tmp ./...
