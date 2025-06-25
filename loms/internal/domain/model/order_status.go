@@ -4,7 +4,7 @@ type OrderStatus string
 
 const (
 	OrderStatusNew       OrderStatus = "new"
-	OrderStatusAwaiting  OrderStatus = "awaiting_payment"
+	OrderStatusAwaiting  OrderStatus = "awaiting payment"
 	OrderStatusFailed    OrderStatus = "failed"
 	OrderStatusPayed     OrderStatus = "payed"
 	OrderStatusCancelled OrderStatus = "cancelled"
