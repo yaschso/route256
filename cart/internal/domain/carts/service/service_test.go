@@ -3,10 +3,16 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"route256/cart/internal/domain/carts/service/mock"
 	"route256/cart/internal/domain/model"
 	"route256/cart/pkg/api/loms/v1"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"go.uber.org/goleak"
 
 	"fortio.org/safecast"
 
@@ -146,6 +152,110 @@ func TestCartService_GetCart(t *testing.T) {
 
 		})
 	}
+}
+
+func TestCartService_GetCart_Goleak(t *testing.T) {
+	defer goleak.VerifyNone(t)
+
+	mc := minimock.NewController(t)
+
+	mockRepo := mock.NewRepositoryMock(mc)
+	mockProductService := mock.NewProductServiceMock(mc)
+
+	mockRepo.GetCartMock.Set(func(_ context.Context, userID model.UserID) (*model.Cart, error) {
+		items := []model.CartItem{
+			{Sku: 1, Count: 2},
+			{Sku: 2, Count: 1},
+		}
+		return &model.Cart{
+			UserID: userID,
+			Items:  items,
+		}, nil
+	})
+
+	var callCount int32
+
+	mockProductService.GetProductBySkuMock.Set(func(_ context.Context, sku model.Sku) (*model.Product, error) {
+		//fmt.Println("GetProductBySku called for SKU:", sku)
+		time.Sleep(10 * time.Millisecond)
+		atomic.AddInt32(&callCount, 1)
+		return &model.Product{
+			Sku:   sku,
+			Name:  fmt.Sprintf("Product-%d", sku),
+			Price: uint32(10),
+		}, nil
+	})
+
+	service := &CartService{
+		repository:     mockRepo,
+		productService: mockProductService,
+	}
+
+	const parallelClients = 10
+
+	var wg sync.WaitGroup
+	wg.Add(parallelClients)
+
+	for i := 0; i < parallelClients; i++ {
+		go func(userID int) {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+
+			cart, err := service.GetCart(ctx, model.UserID(userID))
+			require.NoError(t, err)
+			require.Len(t, cart.Items, 2)
+		}(i + 1)
+	}
+
+	wg.Wait()
+
+	require.Equal(t, int32(parallelClients*2), atomic.LoadInt32(&callCount), "unexpected number of product lookups")
+}
+
+func TestCartService_RateLimiting(t *testing.T) {
+	t.Parallel()
+	mc := minimock.NewController(t)
+
+	mockRepo := mock.NewRepositoryMock(mc)
+	mockProductService := mock.NewProductServiceMock(mc)
+
+	const itemCount = 20
+
+	items := make([]model.CartItem, itemCount)
+	for i := range items {
+		items[i] = model.CartItem{Sku: model.Sku(i + 1)}
+	}
+
+	mockRepo.GetCartMock.Return(&model.Cart{Items: items}, nil)
+
+	var callCount int32
+
+	mockProductService.GetProductBySkuMock.Set(func(_ context.Context, sku model.Sku) (*model.Product, error) {
+		atomic.AddInt32(&callCount, 1)
+		return &model.Product{
+			Sku:   sku,
+			Name:  "Product",
+			Price: 100,
+		}, nil
+	})
+
+	service := &CartService{
+		repository:     mockRepo,
+		productService: mockProductService,
+	}
+
+	start := time.Now()
+
+	_, err := service.GetCart(context.Background(), 1)
+	require.NoError(t, err)
+
+	elapsed := time.Since(start)
+
+	assert.GreaterOrEqual(t, elapsed, 950*time.Millisecond, "rate limiter did not delay as expected")
+
+	require.Equal(t, int32(itemCount), atomic.LoadInt32(&callCount),
+		"unexpected number of GetProductBySku calls")
 }
 
 func TestCartService_AddItem(t *testing.T) {
