@@ -6,6 +6,10 @@ import (
 	"log"
 	"route256/cart/internal/domain/model"
 	"route256/cart/pkg/api/loms/v1"
+	"sync"
+
+	"golang.org/x/sync/errgroup"
+	"golang.org/x/time/rate"
 
 	"fortio.org/safecast"
 )
@@ -76,6 +80,27 @@ func (s *CartService) RemoveItem(ctx context.Context, userid model.UserID, sku m
 	return nil
 }
 
+//func (s *CartService) GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error) {
+//
+//	cart, err := s.repository.GetCart(ctx, userid)
+//	if err != nil {
+//		return nil, fmt.Errorf("repository.GetCart: %w", err)
+//	}
+//	if cart == nil || len(cart.Items) == 0 {
+//		return nil, model.ErrCartNotFound
+//	}
+//
+//	for i := range cart.Items {
+//		product, err := s.productService.GetProductBySku(ctx, cart.Items[i].Sku)
+//		if err != nil {
+//			continue
+//		}
+//		cart.Items[i].Price = product.Price
+//		cart.Items[i].Name = product.Name
+//	}
+//	return cart, nil
+//}
+
 func (s *CartService) GetCart(ctx context.Context, userid model.UserID) (*model.Cart, error) {
 
 	cart, err := s.repository.GetCart(ctx, userid)
@@ -86,14 +111,40 @@ func (s *CartService) GetCart(ctx context.Context, userid model.UserID) (*model.
 		return nil, model.ErrCartNotFound
 	}
 
+	limiter := rate.NewLimiter(rate.Limit(10), 10)
+
+	g, ctx := errgroup.WithContext(ctx)
+
+	var mu sync.Mutex
+
 	for i := range cart.Items {
-		product, err := s.productService.GetProductBySku(ctx, cart.Items[i].Sku)
-		if err != nil {
-			continue
-		}
-		cart.Items[i].Price = product.Price
-		cart.Items[i].Name = product.Name
+		i := i
+		sku := cart.Items[i].Sku
+
+		g.Go(func() error {
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+
+			product, err := s.productService.GetProductBySku(ctx, sku)
+			if err != nil {
+				return fmt.Errorf("failed to get product for sku %d: %w", sku, err)
+			}
+
+			mu.Lock()
+			defer mu.Unlock()
+
+			cart.Items[i].Price = product.Price
+			cart.Items[i].Name = product.Name
+
+			return nil
+		})
 	}
+
+	if err := g.Wait(); err != nil {
+		return nil, fmt.Errorf("failed to get products: %w", err)
+	}
+
 	return cart, nil
 }
 
