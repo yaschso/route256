@@ -23,6 +23,7 @@ type Repository interface {
 	Checkout(ctx context.Context, cart model.Cart) (int64, error)
 }
 
+//go:generate minimock -i ProductService -o ./mock -s _mock.go
 type ProductService interface {
 	GetProductBySku(ctx context.Context, sku model.Sku) (*model.Product, error)
 }
