@@ -311,3 +311,43 @@ func TestRemoveCart(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestInMemoryRepository_ConcurrentAddRemove(t *testing.T) {
+	t.Parallel()
+	repo := NewInMemoryRepository()
+	ctx := context.Background()
+	user := model.UserID(1)
+	item := model.CartItem{Sku: 1, Name: "Test", Count: 1, Price: 100}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			_ = repo.AddItem(ctx, user, item)
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			_ = repo.RemoveItem(ctx, user, item.Sku)
+		}
+	}()
+
+	wg.Wait()
+
+	cart, err := repo.GetCart(ctx, user)
+	require.NoError(t, err)
+
+	if len(cart.Items) == 0 {
+		t.Log("Cart is empty, which is valid if removes >= adds")
+	} else {
+		assert.Equal(t, 1, len(cart.Items))
+		count := cart.Items[0].Count
+		assert.Greater(t, count, uint32(0))
+		assert.LessOrEqual(t, count, uint32(100))
+		t.Logf("Cart has item with count: %d", count)
+	}
+}

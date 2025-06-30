@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net"
@@ -52,7 +53,7 @@ func NewApp(configPath string) (*App, error) {
 	return app, nil
 }
 
-func (app *App) ListenAndServe() error {
+func (app *App) ListenAndServe(ctx context.Context) error {
 	address := fmt.Sprintf("%s:%s", app.config.Server.Host, app.config.Server.Port)
 
 	l, err := net.Listen("tcp", address)
@@ -60,9 +61,19 @@ func (app *App) ListenAndServe() error {
 		return err
 	}
 
-	fmt.Println("app bootstrap")
+	serverErrCh := make(chan error, 1)
+	go func() {
+		serverErrCh <- app.server.Serve(l)
+	}()
 
-	return app.server.Serve(l)
+	select {
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return app.server.Shutdown(shutdownCtx)
+	case err := <-serverErrCh:
+		return err
+	}
 }
 
 func (app *App) bootstrapHandlers() http.Handler {
