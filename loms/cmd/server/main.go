@@ -11,6 +11,7 @@ import (
 	order_repository "route256/loms/internal/domain/order/repository"
 	stocks_repository "route256/loms/internal/domain/stocks/repository"
 	"route256/loms/internal/infra/config"
+	"route256/loms/internal/infra/kafka"
 	"route256/loms/internal/infra/postgres"
 	"route256/loms/internal/mw"
 	loms_usecase "route256/loms/internal/service/loms"
@@ -30,6 +31,12 @@ func main() {
 		log.Fatal(err)
 	}
 
+	kafkaProducer, err := kafka.NewAsyncProducer([]string{c.Kafka.Brokers}, "loms.order-events")
+	if err != nil {
+		log.Fatalf("Failed to create Kafka producer: %v", err)
+	}
+	defer kafkaProducer.Close()
+
 	writePool, err := postgres.CreatePool(*c)
 	if err != nil {
 		log.Fatal(err)
@@ -44,7 +51,7 @@ func main() {
 
 	useCase := loms_usecase.NewService(orderRepo, stockRepo)
 
-	lomsService := loms.NewService(useCase)
+	lomsService := loms.NewService(useCase, kafkaProducer)
 
 	lis, err := net.Listen("tcp", fmt.Sprintf(":%s", c.Server.GRPCPort))
 	if err != nil {

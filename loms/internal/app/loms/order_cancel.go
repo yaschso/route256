@@ -40,5 +40,6 @@ func (s *Service) OrderCancel(ctx context.Context, req *servicepb.OrderCancelReq
 		return &emptypb.Empty{}, status.Error(codes.Internal, err.Error())
 	}
 
+	s.sendOrderEvent(ctx, model.OrderID(req.OrderId), string(model.OrderStatusCancelled))
 	return &emptypb.Empty{}, nil
 }

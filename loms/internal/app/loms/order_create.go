@@ -47,9 +47,12 @@ func (s *Service) OrderCreate(ctx context.Context, req *servicepb.OrderCreateReq
 		return nil, status.Error(codes.Unknown, err.Error())
 	}
 
+	s.sendOrderEvent(ctx, orderID, string(model.OrderStatusNew))
+
 	err = s.useCase.ReserveItems(ctx, order)
 	if err != nil {
 		errStatus := s.useCase.SetStatusOrder(ctx, orderID, string(model.OrderStatusFailed))
+		s.sendOrderEvent(ctx, orderID, string(model.OrderStatusFailed))
 		if errStatus != nil {
 			return nil, status.Error(codes.FailedPrecondition, errStatus.Error())
 		}
@@ -61,6 +64,7 @@ func (s *Service) OrderCreate(ctx context.Context, req *servicepb.OrderCreateReq
 		return nil, status.Error(codes.Unknown, errStatus.Error())
 	}
 
+	s.sendOrderEvent(ctx, orderID, string(model.OrderStatusAwaiting))
 	return &servicepb.OrderCreateResponse{
 		OrderId: int64(orderID),
 	}, nil

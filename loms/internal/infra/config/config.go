@@ -29,6 +29,13 @@ type Config struct {
 		Password string `yaml:"password"`
 		Database string `yaml:"db_name"`
 	} `yaml:"db_replica"`
+
+	Kafka struct {
+		Host       string `yaml:"host"`
+		Port       string `yaml:"port"`
+		OrderTopic string `yaml:"order_topic"`
+		Brokers    string `yaml:"brokers"`
+	} `yaml:"kafka"`
 }
 
 func LoadConfig(filename string) (*Config, error) {
