@@ -74,8 +74,6 @@ func checkBrokersAvailable(brokers []string, config *sarama.Config) error {
 }
 
 func checkTopicAvailable(brokers []string, topic string, config *sarama.Config) error {
-	fmt.Println(brokers)
-	fmt.Println(topic)
 	admin, err := sarama.NewClusterAdmin(brokers, config)
 	if err != nil {
 		return err

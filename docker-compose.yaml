@@ -17,6 +17,12 @@ services:
       kafka:
         condition: service_healthy
 
+  notifier:
+    build: ./notifier
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   product-service:
     image: gitlab-registry.ozon.dev/go/classroom-18/students/homework-draft/products:latest
     ports:
