@@ -31,9 +31,9 @@ func main() {
 		log.Fatal(err)
 	}
 
-	kafkaProducer, err := kafka.NewAsyncProducer([]string{c.Kafka.Brokers}, "loms.order-events")
+	kafkaProducer, err := kafka.NewAsyncProducer([]string{c.Kafka.Brokers}, c.Kafka.OrderTopic)
 	if err != nil {
-		log.Fatalf("Failed to create Kafka producer: %v", err)
+		log.Printf("Failed to create Kafka producer: %v", err)
 	}
 	defer kafkaProducer.Close()
 
