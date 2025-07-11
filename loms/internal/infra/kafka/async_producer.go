@@ -3,9 +3,10 @@ package kafka
 import (
 	"errors"
 	"fmt"
-	"github.com/IBM/sarama"
 	"log"
 	"time"
+
+	"github.com/IBM/sarama"
 )
 
 type AsyncProducer struct {

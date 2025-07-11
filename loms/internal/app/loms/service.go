@@ -53,7 +53,7 @@ func (s *Service) sendOrderEvent(_ context.Context, orderID model.OrderID, statu
 		log.Printf("Failed to marshal order event: %v", err)
 		return
 	}
-	
+
 	if err := s.eventSender.SendMessage(strconv.FormatInt(int64(orderID), 10), string(eventJSON)); err != nil {
 		log.Printf("Failed to send order event to Kafka: %v", err)
 	}

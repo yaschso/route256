@@ -2,6 +2,7 @@ package loms
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"route256/loms/internal/app/loms/mock"
 	"route256/loms/internal/domain/model"
@@ -20,8 +21,9 @@ func TestNewService(t *testing.T) {
 	mc := minimock.NewController(t)
 
 	mockUseCase := mock.NewUseCaseMock(mc)
+	eventSenderMock := mock.NewEventSenderMock(t)
 
-	svc := NewService(mockUseCase)
+	svc := NewService(mockUseCase, eventSenderMock)
 
 	if svc == nil {
 		t.Fatal("NewService returned nil")
@@ -32,6 +34,7 @@ func TestNewService(t *testing.T) {
 }
 
 func TestService_OrderCancel(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	validOrderID := int64(1)
@@ -41,18 +44,21 @@ func TestService_OrderCancel(t *testing.T) {
 	}
 
 	tests := []struct {
-		name       string
-		req        *servicepb.OrderCancelRequest
-		setupMocks func(mc *minimock.Controller, mockUseCase *mock.UseCaseMock)
-		wantErr    bool
-		wantCode   codes.Code
+		name             string
+		req              *servicepb.OrderCancelRequest
+		setupMocks       func(mc *minimock.Controller, mockUseCase *mock.UseCaseMock)
+		setupEventSender bool
+		checkEvents      func(t *testing.T, events []string)
+		wantErr          bool
+		wantCode         codes.Code
 	}{
 		{
-			name:       "invalid order id",
-			req:        &servicepb.OrderCancelRequest{OrderId: 0},
-			setupMocks: func(_ *minimock.Controller, _ *mock.UseCaseMock) {},
-			wantErr:    true,
-			wantCode:   codes.InvalidArgument,
+			name:             "invalid order id",
+			req:              &servicepb.OrderCancelRequest{OrderId: 0},
+			setupMocks:       func(_ *minimock.Controller, _ *mock.UseCaseMock) {},
+			setupEventSender: false,
+			wantErr:          true,
+			wantCode:         codes.InvalidArgument,
 		},
 		{
 			name: "order not found",
@@ -60,8 +66,9 @@ func TestService_OrderCancel(t *testing.T) {
 			setupMocks: func(_ *minimock.Controller, mockUseCase *mock.UseCaseMock) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(model.Order{}, assert.AnError)
 			},
-			wantErr:  true,
-			wantCode: codes.NotFound,
+			setupEventSender: false,
+			wantErr:          true,
+			wantCode:         codes.NotFound,
 		},
 		{
 			name: "order already cancelled",
@@ -71,7 +78,8 @@ func TestService_OrderCancel(t *testing.T) {
 				cancelledOrder.Status = string(model.OrderStatusCancelled)
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(cancelledOrder, nil)
 			},
-			wantErr: false,
+			setupEventSender: false,
+			wantErr:          false,
 		},
 		{
 			name: "order status payed or failed",
@@ -81,8 +89,9 @@ func TestService_OrderCancel(t *testing.T) {
 				payedOrder.Status = string(model.OrderStatusPayed)
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(payedOrder, nil)
 			},
-			wantErr:  true,
-			wantCode: codes.FailedPrecondition,
+			setupEventSender: false,
+			wantErr:          true,
+			wantCode:         codes.FailedPrecondition,
 		},
 		{
 			name: "successful cancel",
@@ -91,6 +100,19 @@ func TestService_OrderCancel(t *testing.T) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(order, nil)
 				mockUseCase.CancelReservationMock.Expect(ctx, order).Return(nil)
 				mockUseCase.SetStatusOrderMock.Expect(ctx, model.OrderID(validOrderID), string(model.OrderStatusCancelled)).Return(nil)
+			},
+			setupEventSender: true,
+			checkEvents: func(t *testing.T, events []string) {
+				require.Len(t, events, 1)
+				var event struct {
+					OrderID int64  `json:"order_id"`
+					Status  string `json:"status"`
+					Moment  string `json:"moment"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(events[0]), &event))
+				require.Equal(t, validOrderID, event.OrderID)
+				require.Equal(t, "cancelled", event.Status)
+				require.NotEmpty(t, event.Moment)
 			},
 			wantErr: false,
 		},
@@ -101,8 +123,9 @@ func TestService_OrderCancel(t *testing.T) {
 				mockUseCase.GetOrderMock.Expect(ctx, model.OrderID(validOrderID)).Return(order, nil)
 				mockUseCase.CancelReservationMock.Expect(ctx, order).Return(assert.AnError)
 			},
-			wantErr:  true,
-			wantCode: codes.Internal,
+			setupEventSender: false,
+			wantErr:          true,
+			wantCode:         codes.Internal,
 		},
 		{
 			name: "set status order error",
@@ -112,42 +135,48 @@ func TestService_OrderCancel(t *testing.T) {
 				mockUseCase.CancelReservationMock.Expect(ctx, order).Return(nil)
 				mockUseCase.SetStatusOrderMock.Expect(ctx, model.OrderID(validOrderID), string(model.OrderStatusCancelled)).Return(assert.AnError)
 			},
-			wantErr:  true,
-			wantCode: codes.Internal,
+			setupEventSender: false,
+			wantErr:          true,
+			wantCode:         codes.Internal,
 		},
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+
 			mc := minimock.NewController(t)
 			mockUseCase := mock.NewUseCaseMock(mc)
 			tt.setupMocks(mc, mockUseCase)
 
-			svc := NewService(mockUseCase)
+			var sentEvents []string
+			eventSenderMock := mock.NewEventSenderMock(t)
+
+			if tt.setupEventSender {
+				eventSenderMock.SendMessageMock.Set(func(_ string, value string) error {
+					sentEvents = append(sentEvents, value)
+					return nil
+				})
+			}
+
+			svc := NewService(mockUseCase, eventSenderMock)
 
 			resp, err := svc.OrderCancel(ctx, tt.req)
+
 			if tt.wantErr {
-				if err == nil {
-					t.Errorf("expected error but got nil")
-				} else {
-					st, ok := status.FromError(err)
-					if !ok {
-						t.Errorf("error is not a grpc status error")
-					} else if st.Code() != tt.wantCode {
-						t.Errorf("expected code %v, got %v", tt.wantCode, st.Code())
-					}
-				}
-				if resp == nil {
-					t.Errorf("response is nil, expected empty response")
-				}
+				require.Error(t, err)
+				st, ok := status.FromError(err)
+				require.True(t, ok)
+				require.Equal(t, tt.wantCode, st.Code())
+				require.NotNil(t, resp)
 			} else {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if resp == nil {
-					t.Errorf("response is nil")
-				}
+				require.NoError(t, err)
+				require.NotNil(t, resp)
+			}
+
+			if tt.checkEvents != nil {
+				tt.checkEvents(t, sentEvents)
 			}
 		})
 	}
@@ -158,15 +187,18 @@ func TestService_OrderCreate(t *testing.T) {
 	ctx := context.Background()
 
 	tests := []struct {
-		name        string
-		req         *servicepb.OrderCreateRequest
-		setupMocks  func(mockUseCase *mock.UseCaseMock)
-		wantErr     require.ErrorAssertionFunc
-		wantCode    codes.Code
-		wantOrderID int64
+		name             string
+		req              *servicepb.OrderCreateRequest
+		setupMocks       func(mockUseCase *mock.UseCaseMock)
+		setupEventSender bool
+		checkEvents      func(t *testing.T, events []string)
+		wantErr          require.ErrorAssertionFunc
+		wantCode         codes.Code
+		wantOrderID      int64
 	}{
 		{
-			name: "success",
+			name:             "success",
+			setupEventSender: true,
 			req: &servicepb.OrderCreateRequest{
 				UserId: 10,
 				Items: []*servicepb.OrderItem{
@@ -182,20 +214,54 @@ func TestService_OrderCreate(t *testing.T) {
 					Return(model.OrderID(1), nil)
 				m.GetOrderMock.
 					Expect(ctx, model.OrderID(1)).
-					Return(model.Order{ID: 1, UserID: 10, Items: []model.OrderItem{{Sku: 10, Count: 5}}, Status: string(model.OrderStatusNew)}, nil)
+					Return(model.Order{
+						ID:     1,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}, nil)
 				m.ReserveItemsMock.
-					Expect(ctx, model.Order{ID: 1, UserID: 10, Items: []model.OrderItem{{Sku: 10, Count: 5}}, Status: string(model.OrderStatusNew)}).
+					Expect(ctx, model.Order{
+						ID:     1,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}).
 					Return(nil)
 				m.SetStatusOrderMock.
 					Expect(ctx, model.OrderID(1), string(model.OrderStatusAwaiting)).
 					Return(nil)
+			},
+			checkEvents: func(t *testing.T, events []string) {
+				require.Len(t, events, 2, "should send two events")
+
+				var firstEvent struct {
+					OrderID int64  `json:"order_id"`
+					Status  string `json:"status"`
+					Moment  string `json:"moment"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(events[0]), &firstEvent))
+				require.Equal(t, int64(1), firstEvent.OrderID)
+				require.Equal(t, "new", firstEvent.Status)
+				require.NotEmpty(t, firstEvent.Moment)
+
+				var secondEvent struct {
+					OrderID int64  `json:"order_id"`
+					Status  string `json:"status"`
+					Moment  string `json:"moment"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(events[1]), &secondEvent))
+				require.Equal(t, int64(1), secondEvent.OrderID)
+				require.Equal(t, "awaiting payment", secondEvent.Status)
+				require.NotEmpty(t, secondEvent.Moment)
 			},
 			wantErr:     require.NoError,
 			wantCode:    codes.OK,
 			wantOrderID: 1,
 		},
 		{
-			name: "invalid_user_id",
+			name:             "invalid_user_id",
+			setupEventSender: false,
 			req: &servicepb.OrderCreateRequest{
 				UserId: 0,
 				Items: []*servicepb.OrderItem{
@@ -207,7 +273,8 @@ func TestService_OrderCreate(t *testing.T) {
 			wantCode:   codes.InvalidArgument,
 		},
 		{
-			name: "not_enough_stock",
+			name:             "not_enough_stock",
+			setupEventSender: false,
 			req: &servicepb.OrderCreateRequest{
 				UserId: 10,
 				Items: []*servicepb.OrderItem{
@@ -231,7 +298,17 @@ func TestService_OrderCreate(t *testing.T) {
 			mockUseCase := mock.NewUseCaseMock(mc)
 			tt.setupMocks(mockUseCase)
 
-			svc := NewService(mockUseCase)
+			eventSenderMock := mock.NewEventSenderMock(t)
+			var sentEvents []string
+
+			if tt.setupEventSender {
+				eventSenderMock.SendMessageMock.Set(func(_ string, value string) error {
+					sentEvents = append(sentEvents, value)
+					return nil
+				})
+			}
+
+			svc := NewService(mockUseCase, eventSenderMock)
 
 			resp, err := svc.OrderCreate(ctx, tt.req)
 
@@ -244,6 +321,10 @@ func TestService_OrderCreate(t *testing.T) {
 			} else {
 				require.NotNil(t, resp, "response should not be nil on success")
 				require.Equal(t, tt.wantOrderID, resp.OrderId)
+
+				if tt.checkEvents != nil {
+					tt.checkEvents(t, sentEvents)
+				}
 			}
 		})
 	}
@@ -326,13 +407,16 @@ func TestService_OrderInfo(t *testing.T) {
 }
 
 func TestService_OrderPay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	tests := []struct {
-		name       string
-		req        *servicepb.OrderPayRequest
-		setupMocks func(m *mock.UseCaseMock)
-		wantErr    require.ErrorAssertionFunc
+		name             string
+		req              *servicepb.OrderPayRequest
+		setupMocks       func(m *mock.UseCaseMock)
+		setupEventSender bool
+		checkEvents      func(t *testing.T, events []string)
+		wantErr          require.ErrorAssertionFunc
 	}{
 		{
 			name: "success",
@@ -346,13 +430,27 @@ func TestService_OrderPay(t *testing.T) {
 				m.RemoveReservationMock.Expect(ctx, order).Return(nil)
 				m.SetStatusOrderMock.Expect(ctx, model.OrderID(1), string(model.OrderStatusPayed)).Return(nil)
 			},
+			setupEventSender: true,
+			checkEvents: func(t *testing.T, events []string) {
+				require.Len(t, events, 1)
+				var event struct {
+					OrderID int64  `json:"order_id"`
+					Status  string `json:"status"`
+					Moment  string `json:"moment"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(events[0]), &event))
+				require.Equal(t, int64(1), event.OrderID)
+				require.Equal(t, "payed", event.Status)
+				require.NotEmpty(t, event.Moment)
+			},
 			wantErr: require.NoError,
 		},
 		{
-			name:       "invalid_order_id",
-			req:        &servicepb.OrderPayRequest{OrderId: 0},
-			setupMocks: func(_ *mock.UseCaseMock) {},
-			wantErr:    require.Error,
+			name:             "invalid_order_id",
+			req:              &servicepb.OrderPayRequest{OrderId: 0},
+			setupMocks:       func(_ *mock.UseCaseMock) {},
+			setupEventSender: false,
+			wantErr:          require.Error,
 		},
 		{
 			name: "order_not_found",
@@ -360,7 +458,8 @@ func TestService_OrderPay(t *testing.T) {
 			setupMocks: func(m *mock.UseCaseMock) {
 				m.GetOrderMock.Expect(ctx, model.OrderID(2)).Return(model.Order{}, errors.New("not found"))
 			},
-			wantErr: require.Error,
+			setupEventSender: false,
+			wantErr:          require.Error,
 		},
 		{
 			name: "already_payed",
@@ -372,7 +471,8 @@ func TestService_OrderPay(t *testing.T) {
 				}
 				m.GetOrderMock.Expect(ctx, model.OrderID(3)).Return(order, nil)
 			},
-			wantErr: require.NoError,
+			setupEventSender: false,
+			wantErr:          require.NoError,
 		},
 		{
 			name: "wrong_status",
@@ -384,7 +484,8 @@ func TestService_OrderPay(t *testing.T) {
 				}
 				m.GetOrderMock.Expect(ctx, model.OrderID(4)).Return(order, nil)
 			},
-			wantErr: require.Error,
+			setupEventSender: false,
+			wantErr:          require.Error,
 		},
 		{
 			name: "remove_reservation_failed",
@@ -397,7 +498,8 @@ func TestService_OrderPay(t *testing.T) {
 				m.GetOrderMock.Expect(ctx, model.OrderID(5)).Return(order, nil)
 				m.RemoveReservationMock.Expect(ctx, order).Return(errors.New("fail remove reservation"))
 			},
-			wantErr: require.Error,
+			setupEventSender: false,
+			wantErr:          require.Error,
 		},
 		{
 			name: "set_status_failed",
@@ -411,11 +513,13 @@ func TestService_OrderPay(t *testing.T) {
 				m.RemoveReservationMock.Expect(ctx, order).Return(nil)
 				m.SetStatusOrderMock.Expect(ctx, model.OrderID(6), string(model.OrderStatusPayed)).Return(errors.New("fail set status"))
 			},
-			wantErr: require.Error,
+			setupEventSender: false,
+			wantErr:          require.Error,
 		},
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			mc := minimock.NewController(t)
@@ -425,11 +529,28 @@ func TestService_OrderPay(t *testing.T) {
 				tt.setupMocks(mockUseCase)
 			}
 
-			s := &Service{useCase: mockUseCase}
+			var sentEvents []string
+			eventSenderMock := mock.NewEventSenderMock(t)
+
+			if tt.setupEventSender {
+				eventSenderMock.SendMessageMock.Set(func(_ string, value string) error {
+					sentEvents = append(sentEvents, value)
+					return nil
+				})
+			}
+
+			s := NewService(mockUseCase, eventSenderMock)
 
 			resp, err := s.OrderPay(ctx, tt.req)
 			tt.wantErr(t, err)
-			require.NotNil(t, resp)
+
+			if err == nil {
+				require.NotNil(t, resp)
+			}
+
+			if tt.checkEvents != nil {
+				tt.checkEvents(t, sentEvents)
+			}
 		})
 	}
 }
