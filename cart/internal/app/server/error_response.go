@@ -7,6 +7,6 @@ import (
 func MakeErrorResponse(w http.ResponseWriter, err error, statusCode int) {
 	_ = err
 
-	w.Header().Add("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
 }
