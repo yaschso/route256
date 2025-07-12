@@ -38,7 +38,7 @@ func main() {
 		defer kafkaProducer.Close()
 		println("kafka producer created")
 	*/
-	var kafkaProducer *kafka.AsyncProducer = nil
+	var kafkaProducer *kafka.AsyncProducer
 
 	writePool, err := postgres.CreatePool(*c)
 	if err != nil {
