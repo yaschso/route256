@@ -3,7 +3,6 @@ package kafka
 import (
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/IBM/sarama"
@@ -35,21 +34,21 @@ func NewAsyncProducer(brokers []string, topic string) (*AsyncProducer, error) {
 
 	for i := 0; i < maxRetries; i++ {
 		if err = checkBrokersAvailable(brokers, config); err != nil {
-			log.Printf("Brokers check failed (attempt %d/%d): %v", i+1, maxRetries, err)
+			println(fmt.Sprintf("Brokers check failed (attempt %d/%d): %v", i+1, maxRetries, err))
 			time.Sleep(retryDelay)
 			continue
 		}
 
 		producer, err = sarama.NewAsyncProducer(brokers, config)
 		if err != nil {
-			log.Printf("Producer creation failed (attempt %d/%d): %v", i+1, maxRetries, err)
+			println(fmt.Sprintf("Producer creation failed (attempt %d/%d): %v", i+1, maxRetries, err))
 			time.Sleep(retryDelay)
 			continue
 		}
 
 		if err = checkTopicAvailable(brokers, topic, config); err != nil {
 			producer.AsyncClose()
-			log.Printf("Topic check failed (attempt %d/%d): %v", i+1, maxRetries, err)
+			println(fmt.Sprintf("Topic check failed (attempt %d/%d): %v", i+1, maxRetries, err))
 			time.Sleep(retryDelay)
 			continue
 		}

@@ -33,7 +33,7 @@ func main() {
 
 	kafkaProducer, err := kafka.NewAsyncProducer([]string{c.Kafka.Brokers}, c.Kafka.OrderTopic)
 	if err != nil {
-		log.Printf("Failed to create Kafka producer: %v", err)
+		println(fmt.Sprintf("Failed to create Kafka producer: %v", err))
 	}
 	defer kafkaProducer.Close()
 
