@@ -3,7 +3,6 @@ package kafka
 import (
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/IBM/sarama"
@@ -49,15 +48,6 @@ func NewAsyncProducer(brokers []string, topic string) (*AsyncProducer, error) {
 		}
 		println("producer created")
 
-		if err = safeCheckTopicAvailable(brokers, topic, config); err != nil {
-			log.Printf("Topic check failed (attempt %d/%d): %v", i+1, maxRetries, err)
-			producer.AsyncClose()
-			//println(fmt.Sprintf("Topic check failed (attempt %d/%d): %v", i+1, maxRetries, err))
-			time.Sleep(retryDelay)
-			continue
-		}
-		println("topic available")
-
 		return &AsyncProducer{
 			asyncProducer: producer,
 			topic:         topic,
@@ -76,34 +66,6 @@ func checkBrokersAvailable(brokers []string, config *sarama.Config) error {
 
 	_, err = client.Controller()
 	return err
-}
-
-func safeCheckTopicAvailable(brokers []string, topic string, config *sarama.Config) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("panic in checkTopicAvailable: %v", r)
-		}
-	}()
-	return checkTopicAvailable(brokers, topic, config)
-}
-
-func checkTopicAvailable(brokers []string, topic string, config *sarama.Config) error {
-	admin, err := sarama.NewClusterAdmin(brokers, config)
-	if err != nil {
-		return err
-	}
-	defer admin.Close()
-
-	topics, err := admin.ListTopics()
-	if err != nil {
-		return err
-	}
-
-	if _, exists := topics[topic]; !exists {
-		return fmt.Errorf("topic %s does not exist", topic)
-	}
-
-	return nil
 }
 
 func (p *AsyncProducer) SendMessage(key, value string) error {

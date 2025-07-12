@@ -30,15 +30,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	/*
-		kafkaProducer, err := kafka.NewAsyncProducer([]string{c.Kafka.Brokers}, c.Kafka.OrderTopic)
-		if err != nil {
-			println(fmt.Sprintf("Failed to create Kafka producer: %v", err))
-		}
-		defer kafkaProducer.Close()
-		println("kafka producer created")
-	*/
-	var kafkaProducer *kafka.AsyncProducer
+
+	kafkaProducer, err := kafka.NewAsyncProducer([]string{c.Kafka.Brokers}, c.Kafka.OrderTopic)
+	if err != nil {
+		println(fmt.Sprintf("Failed to create Kafka producer: %v", err))
+	}
+	defer kafkaProducer.Close()
+	println("kafka producer created")
 
 	writePool, err := postgres.CreatePool(*c)
 	if err != nil {
