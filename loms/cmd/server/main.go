@@ -36,15 +36,19 @@ func main() {
 		println(fmt.Sprintf("Failed to create Kafka producer: %v", err))
 	}
 	defer kafkaProducer.Close()
+	println("kafka producer created")
 
 	writePool, err := postgres.CreatePool(*c)
 	if err != nil {
 		log.Fatal(err)
 	}
+	println("write pool created")
+
 	readPoolMaster, err := postgres.CreatePool(*c)
 	if err != nil {
 		log.Fatal(err)
 	}
+	println("read pool created")
 
 	orderRepo := order_repository.NewPgxOrderRepository(writePool, readPoolMaster)
 	stockRepo := stocks_repository.NewPgxStocksRepository(writePool, readPoolMaster)

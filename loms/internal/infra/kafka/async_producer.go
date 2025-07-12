@@ -38,6 +38,7 @@ func NewAsyncProducer(brokers []string, topic string) (*AsyncProducer, error) {
 			time.Sleep(retryDelay)
 			continue
 		}
+		println("broker available")
 
 		producer, err = sarama.NewAsyncProducer(brokers, config)
 		if err != nil {
@@ -45,6 +46,7 @@ func NewAsyncProducer(brokers []string, topic string) (*AsyncProducer, error) {
 			time.Sleep(retryDelay)
 			continue
 		}
+		println("producer created")
 
 		if err = checkTopicAvailable(brokers, topic, config); err != nil {
 			producer.AsyncClose()
@@ -52,6 +54,7 @@ func NewAsyncProducer(brokers []string, topic string) (*AsyncProducer, error) {
 			time.Sleep(retryDelay)
 			continue
 		}
+		println("topic available")
 
 		return &AsyncProducer{
 			asyncProducer: producer,
