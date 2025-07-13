@@ -206,9 +206,6 @@ func TestService_OrderCreate(t *testing.T) {
 				},
 			},
 			setupMocks: func(m *mock.UseCaseMock) {
-				m.GetAvailableCountMock.
-					Expect(ctx, model.SKU(10)).
-					Return(100, nil)
 				m.CreateOrderMock.
 					Expect(ctx, int64(10), []model.OrderItem{{Sku: 10, Count: 5}}).
 					Return(model.OrderID(1), nil)
@@ -274,7 +271,7 @@ func TestService_OrderCreate(t *testing.T) {
 		},
 		{
 			name:             "not_enough_stock",
-			setupEventSender: false,
+			setupEventSender: true,
 			req: &servicepb.OrderCreateRequest{
 				UserId: 10,
 				Items: []*servicepb.OrderItem{
@@ -282,9 +279,28 @@ func TestService_OrderCreate(t *testing.T) {
 				},
 			},
 			setupMocks: func(m *mock.UseCaseMock) {
-				m.GetAvailableCountMock.
-					Expect(ctx, model.SKU(10)).
-					Return(3, nil)
+				m.CreateOrderMock.
+					Expect(ctx, int64(10), []model.OrderItem{{Sku: 10, Count: 5}}).
+					Return(model.OrderID(2), nil)
+				m.GetOrderMock.
+					Expect(ctx, model.OrderID(2)).
+					Return(model.Order{
+						ID:     2,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}, nil)
+				m.ReserveItemsMock.
+					Expect(ctx, model.Order{
+						ID:     2,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}).
+					Return(errors.New("not enough stock for SKU"))
+				m.SetStatusOrderMock.
+					Expect(ctx, model.OrderID(2), string(model.OrderStatusFailed)).
+					Return(nil)
 			},
 			wantErr:  require.Error,
 			wantCode: codes.FailedPrecondition,
