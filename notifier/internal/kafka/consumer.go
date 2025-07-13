@@ -16,7 +16,6 @@ type OrderConsumer struct {
 
 func NewOrderConsumer(brokers []string, groupID string, topics []string) (*OrderConsumer, error) {
 	cfg := sarama.NewConfig()
-	cfg.Version = sarama.V2_8_0_0
 
 	cfg.Consumer.Offsets.Initial = sarama.OffsetOldest
 	cfg.Consumer.Offsets.AutoCommit.Enable = false
