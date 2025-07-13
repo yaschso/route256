@@ -24,13 +24,6 @@ func (s *Service) OrderCreate(ctx context.Context, req *servicepb.OrderCreateReq
 		if item.Sku <= 0 || item.Count <= 0 {
 			return nil, status.Error(codes.InvalidArgument, "wrong sku or count")
 		}
-		available, err := s.useCase.GetAvailableCount(ctx, model.SKU(item.Sku))
-		if err != nil {
-			return nil, status.Error(codes.FailedPrecondition, err.Error())
-		}
-		if available < item.Count {
-			return nil, status.Error(codes.FailedPrecondition, "stock less than item.Count")
-		}
 		domainItems = append(domainItems, model.OrderItem{
 			Sku:   item.Sku,
 			Count: item.Count,
