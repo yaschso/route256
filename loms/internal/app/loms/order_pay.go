@@ -40,6 +40,5 @@ func (s *Service) OrderPay(ctx context.Context, req *servicepb.OrderPayRequest) 
 		return &emptypb.Empty{}, status.Error(codes.Internal, err.Error())
 	}
 
-	s.sendOrderEvent(ctx, model.OrderID(req.OrderId), string(model.OrderStatusPayed))
 	return &emptypb.Empty{}, nil
 }

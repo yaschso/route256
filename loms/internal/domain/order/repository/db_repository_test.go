@@ -3,8 +3,12 @@ package order_repository
 import (
 	"context"
 	"route256/loms/internal/domain/model"
+	"route256/loms/internal/domain/order/repository/mock"
 	"route256/loms/internal/infra/postgres"
 	"testing"
+
+	"github.com/gojuno/minimock/v3"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
@@ -63,7 +67,23 @@ func setupTestDB(t *testing.T) *pgxpool.Pool {
 func TestPGXOrderRepository_Create(t *testing.T) {
 	ctx := context.Background()
 	pool := setupTestDB(t)
-	repo := NewPgxOrderRepository(pool, pool)
+
+	mc := minimock.NewController(t)
+	mockOutbox := mock.NewOutboxRepositoryInterfaceMock(mc)
+	mockOutbox.AddEventMock.Inspect(func(
+		_ context.Context,
+		_ pgx.Tx,
+		topic string,
+		key string,
+		payload []byte,
+	) {
+		assert.Equal(t, "test_topic", topic)
+		assert.NotEmpty(t, key)
+		assert.NotEmpty(t, payload)
+	}).Return(nil)
+	mockOutbox.AddEventMock.Times(1)
+
+	repo := NewPgxOrderRepository(pool, pool, mockOutbox, "test_topic")
 	type args struct {
 		userID int64
 		items  []model.OrderItem
@@ -154,7 +174,12 @@ func TestPGXOrderRepository_Create(t *testing.T) {
 func TestPGXOrderRepository_GetByID(t *testing.T) {
 	ctx := context.Background()
 	pool := setupTestDB(t)
-	repo := NewPgxOrderRepository(pool, pool)
+
+	mc := minimock.NewController(t)
+	mockOutbox := mock.NewOutboxRepositoryInterfaceMock(mc)
+	mockOutbox.AddEventMock.Return(nil)
+
+	repo := NewPgxOrderRepository(pool, pool, mockOutbox, "test_topic")
 
 	type args struct {
 		orderID model.OrderID
@@ -237,7 +262,22 @@ func TestPGXOrderRepository_GetByID(t *testing.T) {
 func TestPGXOrderRepository_SetStatus(t *testing.T) {
 	ctx := context.Background()
 	pool := setupTestDB(t)
-	repo := NewPgxOrderRepository(pool, pool)
+
+	mc := minimock.NewController(t)
+	mockOutbox := mock.NewOutboxRepositoryInterfaceMock(mc)
+	mockOutbox.AddEventMock.Inspect(func(
+		_ context.Context,
+		_ pgx.Tx,
+		topic string,
+		key string,
+		payload []byte,
+	) {
+		assert.Equal(t, "test_topic", topic)
+		assert.NotEmpty(t, key)
+		assert.NotEmpty(t, payload)
+	}).Return(nil)
+
+	repo := NewPgxOrderRepository(pool, pool, mockOutbox, "test_topic")
 
 	type args struct {
 		orderID    model.OrderID

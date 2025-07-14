@@ -15,6 +15,7 @@ import (
 	"route256/loms/internal/infra/postgres"
 	"route256/loms/internal/mw"
 	loms_usecase "route256/loms/internal/service/loms"
+	"route256/loms/internal/service/outbox"
 	desc "route256/loms/pkg/api/loms/v1"
 	"time"
 
@@ -50,12 +51,22 @@ func main() {
 	}
 	println("read pool created")
 
-	orderRepo := order_repository.NewPgxOrderRepository(writePool, readPoolMaster)
+	outboxRepo := order_repository.NewOutboxRepository(writePool)
+	orderRepo := order_repository.NewPgxOrderRepository(writePool, readPoolMaster, outboxRepo, c.Kafka.OrderTopic)
+
 	stockRepo := stocks_repository.NewPgxStocksRepository(writePool, readPoolMaster)
 
 	useCase := loms_usecase.NewService(orderRepo, stockRepo)
 
 	lomsService := loms.NewService(useCase, kafkaProducer)
+
+	dispatcher := outbox.NewDispatcher(
+		outboxRepo,
+		*kafkaProducer,
+		1*time.Second,
+		100,
+	)
+	go dispatcher.Run(context.Background())
 
 	lis, err := net.Listen("tcp", fmt.Sprintf(":%s", c.Server.GRPCPort))
 	if err != nil {
