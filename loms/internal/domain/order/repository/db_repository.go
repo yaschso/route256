@@ -2,7 +2,9 @@ package order_repository
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"route256/loms/internal/domain/events"
 	"route256/loms/internal/domain/model"
 	"route256/loms/internal/infra/postgres"
 
@@ -11,12 +13,19 @@ import (
 )
 
 type PGXOrderRepository struct {
-	write *pgxpool.Pool
-	read  *pgxpool.Pool
+	write      *pgxpool.Pool
+	read       *pgxpool.Pool
+	outboxRepo OutboxRepositoryInterface
+	orderTopic string
 }
 
-func NewPgxOrderRepository(write, read *pgxpool.Pool) *PGXOrderRepository {
-	return &PGXOrderRepository{write: write, read: read}
+func NewPgxOrderRepository(write, read *pgxpool.Pool, outbox OutboxRepositoryInterface, topic string) *PGXOrderRepository {
+	return &PGXOrderRepository{
+		write:      write,
+		read:       read,
+		outboxRepo: outbox,
+		orderTopic: topic,
+	}
 }
 
 func (r *PGXOrderRepository) Create(ctx context.Context, userID int64, items []model.OrderItem) (model.OrderID, error) {
@@ -27,11 +36,10 @@ func (r *PGXOrderRepository) Create(ctx context.Context, userID int64, items []m
 	defer postgres.RollbackTx(ctx, tx)
 
 	var orderID model.OrderID
-
 	err = tx.QueryRow(ctx,
 		`INSERT INTO orders (user_id, status_id) 
-		VALUES ($1, (SELECT id FROM order_statuses WHERE code = 'new'))
-		RETURNING id`,
+         VALUES ($1, (SELECT id FROM order_statuses WHERE code = 'new'))
+         RETURNING id`,
 		userID,
 	).Scan(&orderID)
 	if err != nil {
@@ -41,12 +49,19 @@ func (r *PGXOrderRepository) Create(ctx context.Context, userID int64, items []m
 	for _, item := range items {
 		_, err = tx.Exec(ctx,
 			`INSERT INTO order_items (order_id, sku, item_count)
-			VALUES ($1, $2, $3)`,
+             VALUES ($1, $2, $3)`,
 			orderID, item.Sku, item.Count,
 		)
 		if err != nil {
 			return 0, fmt.Errorf("insert order item: %w", err)
 		}
+	}
+
+	event := events.NewOrderEvent(int64(orderID), "new")
+	payload, _ := json.Marshal(event)
+
+	if err = r.outboxRepo.AddEvent(ctx, tx, r.orderTopic, fmt.Sprintf("%d", orderID), payload); err != nil {
+		return orderID, err
 	}
 
 	if err = tx.Commit(ctx); err != nil {
@@ -96,11 +111,17 @@ func (r *PGXOrderRepository) GetByID(ctx context.Context, orderID model.OrderID)
 }
 
 func (r *PGXOrderRepository) SetStatus(ctx context.Context, orderID model.OrderID, statusCode string) error {
-	res, err := r.write.Exec(ctx,
+	tx, err := r.write.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer postgres.RollbackTx(ctx, tx)
+
+	res, err := tx.Exec(ctx,
 		`UPDATE orders
-		SET status_id = (SELECT id FROM order_statuses WHERE code = $1),
-		    updated_at = NOW()
-		WHERE id = $2`,
+         SET status_id = (SELECT id FROM order_statuses WHERE code = $1),
+             updated_at = NOW()
+         WHERE id = $2`,
 		statusCode, orderID,
 	)
 	if err != nil {
@@ -111,7 +132,14 @@ func (r *PGXOrderRepository) SetStatus(ctx context.Context, orderID model.OrderI
 		return fmt.Errorf("order with id %d not found", orderID)
 	}
 
-	return nil
+	event := events.NewOrderEvent(int64(orderID), statusCode)
+	payload, _ := json.Marshal(event)
+
+	if err := r.outboxRepo.AddEvent(ctx, tx, r.orderTopic, fmt.Sprintf("%d", orderID), payload); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
 
 func (r *PGXOrderRepository) CreateOrder(ctx context.Context, userID int64, items []model.OrderItem) (model.OrderID, error) {

@@ -20,11 +20,18 @@ type UseCase interface {
 	RemoveReservation(ctx context.Context, items model.Order) error
 }
 
-type Service struct {
-	servicepb.UnimplementedLomsServer
-	useCase UseCase
+//go:generate minimock -i EventSender -o ./mock -s _mock.go
+type EventSender interface {
+	SendMessage(key, value string) error
+	Close() error
 }
 
-func NewService(useCase UseCase) *Service {
-	return &Service{useCase: useCase}
+type Service struct {
+	servicepb.UnimplementedLomsServer
+	useCase     UseCase
+	eventSender EventSender
+}
+
+func NewService(useCase UseCase, eventSender EventSender) *Service {
+	return &Service{useCase: useCase, eventSender: eventSender}
 }
