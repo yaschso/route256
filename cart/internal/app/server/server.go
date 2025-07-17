@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"route256/cart/internal/domain/model"
+
+	"go.uber.org/zap"
 )
 
 type CartService interface {
@@ -15,8 +17,11 @@ type CartService interface {
 
 type Server struct {
 	cartService CartService
+	logger      *zap.SugaredLogger
 }
 
-func NewServer(cartService CartService) *Server {
-	return &Server{cartService: cartService}
+func NewServer(cartService CartService, logger *zap.SugaredLogger) *Server {
+	return &Server{
+		cartService: cartService,
+		logger:      logger}
 }

@@ -1,8 +1,9 @@
 package middlewares
 
 import (
-	"fmt"
 	"net/http"
+	"route256/cart/internal/infra/http/metrics"
+	"route256/cart/pkg/utils"
 	"time"
 )
 
@@ -15,9 +16,11 @@ func NewTimerMiddleware(h http.Handler) http.Handler {
 }
 
 func (m *TimerMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	defer func(now time.Time) {
-		fmt.Printf("%s %s spent %s\n", r.Method, r.URL.String(), time.Since(now))
-	}(time.Now())
+	start := time.Now()
 
-	m.h.ServeHTTP(w, r)
+	sw := utils.NewStatusResponseWriter(w)
+	m.h.ServeHTTP(sw, r)
+
+	duration := time.Since(start).Seconds()
+	metrics.ObserveHTTPRequest(r.Method, r.URL.Path, sw.Status(), duration)
 }
