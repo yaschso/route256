@@ -3,9 +3,9 @@ service:
   grpc_port: 8083
   http_port: 8084
 
-#jaeger:
-#  host: localhost
-#  port: 6831
+jaeger:
+  host: localhost
+  port: 6831
 
 db_master:
   host: postgres-master

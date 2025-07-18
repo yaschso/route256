@@ -3,9 +3,9 @@ service:
   port: 8080
   workers: 5
 
-#jaeger:
-#  host: localhost
-#  port: 6831
+jaeger:
+  host: localhost
+  port: 6831
 
 product_service:
   host: product-service
