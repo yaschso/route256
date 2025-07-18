@@ -9,17 +9,16 @@ import (
 	"route256/loms/internal/infra/postgres"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PGXOrderRepository struct {
-	write      *pgxpool.Pool
-	read       *pgxpool.Pool
+	write      *postgres.InstrumentedPool
+	read       *postgres.InstrumentedPool
 	outboxRepo OutboxRepositoryInterface
 	orderTopic string
 }
 
-func NewPgxOrderRepository(write, read *pgxpool.Pool, outbox OutboxRepositoryInterface, topic string) *PGXOrderRepository {
+func NewPgxOrderRepository(write, read *postgres.InstrumentedPool, outbox OutboxRepositoryInterface, topic string) *PGXOrderRepository {
 	return &PGXOrderRepository{
 		write:      write,
 		read:       read,

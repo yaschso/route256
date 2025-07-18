@@ -2,15 +2,16 @@ package clients
 
 import (
 	"context"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-	grpcstatus "google.golang.org/grpc/status"
 	"log"
 	"route256/cart/internal/infra/http/metrics"
 	"route256/cart/pkg/api/loms/v1"
 	"strconv"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	grpcstatus "google.golang.org/grpc/status"
 )
 
 type LomsClient struct {

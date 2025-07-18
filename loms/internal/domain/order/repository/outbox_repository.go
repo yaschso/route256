@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"route256/loms/internal/domain/events"
+	"route256/loms/internal/infra/postgres"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:generate minimock -i OutboxRepositoryInterface -o ./mock -s _mock.go
@@ -17,10 +17,10 @@ type OutboxRepositoryInterface interface {
 }
 
 type OutboxRepository struct {
-	pool *pgxpool.Pool
+	pool *postgres.InstrumentedPool
 }
 
-func NewOutboxRepository(pool *pgxpool.Pool) OutboxRepositoryInterface {
+func NewOutboxRepository(pool *postgres.InstrumentedPool) OutboxRepositoryInterface {
 	return &OutboxRepository{pool: pool}
 }
 

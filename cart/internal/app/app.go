@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"net"
 	"net/http"
 	"route256/cart/internal/app/server"
@@ -17,6 +16,8 @@ import (
 	"route256/cart/internal/infra/http/round_trippers"
 	"route256/cart/pkg/logger"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type App struct {

@@ -2,9 +2,10 @@ package logger
 
 import (
 	"context"
+	"net/http"
+
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
-	"net/http"
 )
 
 var (

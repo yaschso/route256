@@ -9,15 +9,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func setupTestDB(t *testing.T) *pgxpool.Pool {
+func setupTestDB(t *testing.T) *postgres.InstrumentedPool {
 	ctx := context.Background()
 	_, connStr, err := postgres.SetupTestPostgres(ctx)
 	require.NoError(t, err)
-	pool, err := pgxpool.New(ctx, connStr)
+	pool, err := postgres.CreatePoolWithRetry(connStr, "write")
 	require.NoError(t, err)
 
 	_, err = pool.Exec(ctx, `
