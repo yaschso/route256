@@ -41,5 +41,5 @@ func (s *Server) RemoveCartHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	MakeResponse(w, nil, http.StatusOK)
+	MakeResponse(w, nil, http.StatusNoContent)
 }
