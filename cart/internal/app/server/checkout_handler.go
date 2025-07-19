@@ -7,14 +7,23 @@ import (
 	"route256/cart/internal/domain/model"
 	"route256/cart/pkg/logger"
 	"strconv"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 func (s *Server) CheckoutHandler(w http.ResponseWriter, r *http.Request) {
 
 	handlerLogger := logger.FromRequest(r, s.logger)
 	ctx := logger.ToContext(r.Context(), handlerLogger)
+	ctx, span := otel.Tracer("cart-service").Start(ctx, "CheckoutHandler")
+	defer span.End()
 
 	userIDRaw := r.PathValue("user_id")
+	span.SetAttributes(
+		attribute.String("user_id", userIDRaw),
+	)
+
 	userid, err := strconv.ParseUint(userIDRaw, 10, 64)
 	if err != nil {
 		logger.LogWithLevel(ctx, "error", "bad user_id", "error", err)
@@ -27,7 +36,7 @@ func (s *Server) CheckoutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cart, err := s.cartService.GetCart(r.Context(), model.UserID(userid))
+	cart, err := s.cartService.GetCart(ctx, model.UserID(userid))
 
 	if err != nil {
 		logger.LogWithLevel(ctx, "error", "cart not found", "error", err)
@@ -40,7 +49,7 @@ func (s *Server) CheckoutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orderID, err := s.cartService.Checkout(r.Context(), *cart)
+	orderID, err := s.cartService.Checkout(ctx, *cart)
 	if err != nil {
 		logger.LogWithLevel(ctx, "error", "cart checkout error", "error", err)
 		MakeResponse(w, err, http.StatusInternalServerError)

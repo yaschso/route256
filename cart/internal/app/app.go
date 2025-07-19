@@ -15,7 +15,10 @@ import (
 	"route256/cart/internal/infra/http/middlewares"
 	"route256/cart/internal/infra/http/round_trippers"
 	"route256/cart/pkg/logger"
+	"route256/cart/pkg/tracer"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -50,6 +53,18 @@ func (app *App) ListenAndServe(ctx context.Context) error {
 		serverErrCh <- app.server.Serve(l)
 	}()
 
+	collectorURL := fmt.Sprintf("%s:%s", app.config.Jaeger.Host, app.config.Jaeger.Port)
+	tp, err := tracer.NewTracerProvider(ctx, "cart-service", collectorURL)
+	if err != nil {
+		panic(err)
+	}
+
+	defer func() {
+		if err := tp.Shutdown(ctx); err != nil {
+			panic(err)
+		}
+	}()
+
 	select {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -65,6 +80,8 @@ func (app *App) bootstrapHandlers() http.Handler {
 	metrics.Init()
 	transport := http.DefaultTransport
 	transport = round_trippers.NewLogRoundTripper(transport)
+	transport = otelhttp.NewTransport(transport)
+
 	httpClient := http.Client{
 		Transport: transport,
 		Timeout:   10 * time.Second,

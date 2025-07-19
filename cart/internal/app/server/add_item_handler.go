@@ -7,6 +7,9 @@ import (
 	"route256/cart/internal/domain/model"
 	"route256/cart/pkg/logger"
 	"strconv"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 type AddItemRequest struct {
@@ -17,6 +20,15 @@ func (s *Server) AddItemHandler(w http.ResponseWriter, r *http.Request) {
 
 	handlerLogger := logger.FromRequest(r, s.logger)
 	ctx := logger.ToContext(r.Context(), handlerLogger)
+	ctx, span := otel.Tracer("cart-service").Start(ctx, "AddItemHandler")
+	defer span.End()
+
+	userIDRaw := r.PathValue("user_id")
+	skuRaw := r.PathValue("sku_id")
+	span.SetAttributes(
+		attribute.String("user_id", userIDRaw),
+		attribute.String("sku", skuRaw),
+	)
 
 	var request AddItemRequest
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -25,7 +37,6 @@ func (s *Server) AddItemHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userIDRaw := r.PathValue("user_id")
 	userid, err := strconv.ParseUint(userIDRaw, 10, 64)
 	if err != nil {
 		logger.LogWithLevel(ctx, "error", "bad user_id", "error", err)
@@ -33,7 +44,6 @@ func (s *Server) AddItemHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	skuRaw := r.PathValue("sku_id")
 	sku, err := strconv.ParseUint(skuRaw, 10, 64)
 	if err != nil {
 		logger.LogWithLevel(ctx, "error", "bad sku_id", "error", err)

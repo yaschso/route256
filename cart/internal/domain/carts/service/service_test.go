@@ -80,8 +80,8 @@ func TestCartService_GetCart(t *testing.T) {
 			fields: fields{
 				repository: mock.NewRepositoryMock(mc).
 					GetCartMock.
-					When(ctx, testUserID).
-					Then(testCart, nil),
+					Expect(minimock.AnyContext, testUserID).
+					Return(testCart, nil),
 				productService: &ProductServiceFake{},
 			},
 			args: args{
@@ -111,7 +111,7 @@ func TestCartService_GetCart(t *testing.T) {
 			fields: fields{
 				repository: mock.NewRepositoryMock(mc).
 					GetCartMock.
-					Expect(ctx, testUserID).
+					Expect(minimock.AnyContext, testUserID).
 					Return(nil, model.ErrCartNotFound),
 				productService: &ProductServiceFake{},
 			},
@@ -294,7 +294,7 @@ func TestCartService_AddItem(t *testing.T) {
 			fields: fields{
 				repository: mock.NewRepositoryMock(mc).
 					AddItemMock.
-					Expect(ctx, testUserID, testItem).
+					Expect(minimock.AnyContext, testUserID, testItem).
 					Return(nil),
 				productService: &ProductServiceFake{},
 				lomsClient:     mockLomsClient,
@@ -330,7 +330,7 @@ func TestCartService_AddItem(t *testing.T) {
 			if tt.name == "success" {
 				skuConverted, _ := safecast.Convert[int64](testItem.Sku)
 				mockLomsClient.StocksInfoMock.
-					Expect(ctx, &loms.StocksInfoRequest{Sku: skuConverted}).
+					Expect(minimock.AnyContext, &loms.StocksInfoRequest{Sku: skuConverted}).
 					Return(&loms.StocksInfoResponse{Count: 10}, nil)
 			}
 
@@ -376,7 +376,7 @@ func TestCartService_RemoveItem(t *testing.T) {
 			fields: fields{
 				repository: mock.NewRepositoryMock(mc).
 					RemoveItemMock.
-					Expect(ctx, testUserID, testSku).
+					Expect(minimock.AnyContext, testUserID, testSku).
 					Return(nil),
 				productService: &ProductServiceFake{},
 			},
@@ -445,7 +445,7 @@ func TestCartService_RemoveCart(t *testing.T) {
 			fields: fields{
 				repository: mock.NewRepositoryMock(mc).
 					RemoveCartMock.
-					Expect(ctx, testUserID).
+					Expect(minimock.AnyContext, testUserID).
 					Return(nil),
 				productService: &ProductServiceFake{},
 			},

@@ -5,8 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	"route256/cart/pkg/logger"
 	"sort"
 	"strconv"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 type CartItemResponse struct {
@@ -21,7 +25,17 @@ type GetCartByUserIDResponse struct {
 }
 
 func (s *Server) GetCartByUserIDHandler(w http.ResponseWriter, r *http.Request) {
+	handlerLogger := logger.FromRequest(r, s.logger)
+	ctx := logger.ToContext(r.Context(), handlerLogger)
+
+	ctx, span := otel.Tracer("cart-service").Start(ctx, "GetCartByUserIDHandler")
+	defer span.End()
+
 	userIDRaw := r.PathValue("user_id")
+	span.SetAttributes(
+		attribute.String("user_id", userIDRaw),
+	)
+
 	userid, err := strconv.ParseUint(userIDRaw, 10, 64)
 	if err != nil {
 		MakeResponse(w, err, http.StatusBadRequest)
@@ -36,7 +50,7 @@ func (s *Server) GetCartByUserIDHandler(w http.ResponseWriter, r *http.Request) 
 		MakeResponse(w, errors.New("cart service is not initialized"), http.StatusNotFound)
 		return
 	}
-	cart, err := s.cartService.GetCart(r.Context(), model.UserID(userid))
+	cart, err := s.cartService.GetCart(ctx, model.UserID(userid))
 	if errors.Is(err, model.ErrCartNotFound) {
 		MakeResponse(w, err, http.StatusNotFound)
 		return
