@@ -1,9 +1,13 @@
 package middlewares
 
 import (
-	"fmt"
 	"net/http"
+	"route256/cart/internal/infra/http/metrics"
+	"route256/cart/pkg/utils"
 	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 type TimerMiddleware struct {
@@ -15,9 +19,21 @@ func NewTimerMiddleware(h http.Handler) http.Handler {
 }
 
 func (m *TimerMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	defer func(now time.Time) {
-		fmt.Printf("%s %s spent %s\n", r.Method, r.URL.String(), time.Since(now))
-	}(time.Now())
+	ctx := r.Context()
 
-	m.h.ServeHTTP(w, r)
+	_, span := otel.Tracer("cart-service").Start(ctx, r.URL.Path)
+	defer span.End()
+
+	span.SetAttributes(
+		attribute.String("http.method", r.Method),
+		attribute.String("http.path", r.URL.Path),
+	)
+
+	start := time.Now()
+
+	sw := utils.NewStatusResponseWriter(w)
+	m.h.ServeHTTP(sw, r)
+
+	duration := time.Since(start).Seconds()
+	metrics.ObserveHTTPRequest(r.Method, r.URL.Path, sw.Status(), duration)
 }

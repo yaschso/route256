@@ -7,7 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"route256/cart/internal/domain/model"
+	"strconv"
 	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 type ProductService struct {
@@ -25,6 +29,14 @@ func NewProductService(httpClient http.Client, token string, address string) *Pr
 }
 
 func (s *ProductService) GetProductBySku(ctx context.Context, sku model.Sku) (*model.Product, error) {
+	ctx, span := otel.Tracer("product-service").Start(ctx, "GetProductBySku")
+	defer span.End()
+
+	skuRaw := strconv.FormatUint(uint64(sku), 10)
+	span.SetAttributes(
+		attribute.String("sku", skuRaw),
+	)
+
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 

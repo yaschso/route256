@@ -9,15 +9,14 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PGXStocksRepository struct {
-	write *pgxpool.Pool
-	read  *pgxpool.Pool
+	write *postgres.InstrumentedPool
+	read  *postgres.InstrumentedPool
 }
 
-func NewPgxStocksRepository(write, read *pgxpool.Pool) *PGXStocksRepository {
+func NewPgxStocksRepository(write, read *postgres.InstrumentedPool) *PGXStocksRepository {
 	return &PGXStocksRepository{
 		write: write,
 		read:  read,

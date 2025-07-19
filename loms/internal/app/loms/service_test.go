@@ -20,8 +20,9 @@ func TestNewService(t *testing.T) {
 	mc := minimock.NewController(t)
 
 	mockUseCase := mock.NewUseCaseMock(mc)
+	eventSenderMock := mock.NewEventSenderMock(t)
 
-	svc := NewService(mockUseCase)
+	svc := NewService(mockUseCase, eventSenderMock)
 
 	if svc == nil {
 		t.Fatal("NewService returned nil")
@@ -32,6 +33,7 @@ func TestNewService(t *testing.T) {
 }
 
 func TestService_OrderCancel(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	validOrderID := int64(1)
@@ -118,37 +120,31 @@ func TestService_OrderCancel(t *testing.T) {
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+
 			mc := minimock.NewController(t)
 			mockUseCase := mock.NewUseCaseMock(mc)
 			tt.setupMocks(mc, mockUseCase)
 
-			svc := NewService(mockUseCase)
+			eventSenderMock := mock.NewEventSenderMock(t)
+
+			svc := NewService(mockUseCase, eventSenderMock)
 
 			resp, err := svc.OrderCancel(ctx, tt.req)
+
 			if tt.wantErr {
-				if err == nil {
-					t.Errorf("expected error but got nil")
-				} else {
-					st, ok := status.FromError(err)
-					if !ok {
-						t.Errorf("error is not a grpc status error")
-					} else if st.Code() != tt.wantCode {
-						t.Errorf("expected code %v, got %v", tt.wantCode, st.Code())
-					}
-				}
-				if resp == nil {
-					t.Errorf("response is nil, expected empty response")
-				}
+				require.Error(t, err)
+				st, ok := status.FromError(err)
+				require.True(t, ok)
+				require.Equal(t, tt.wantCode, st.Code())
+				require.NotNil(t, resp)
 			} else {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-				if resp == nil {
-					t.Errorf("response is nil")
-				}
+				require.NoError(t, err)
+				require.NotNil(t, resp)
 			}
+
 		})
 	}
 }
@@ -174,17 +170,24 @@ func TestService_OrderCreate(t *testing.T) {
 				},
 			},
 			setupMocks: func(m *mock.UseCaseMock) {
-				m.GetAvailableCountMock.
-					Expect(ctx, model.SKU(10)).
-					Return(100, nil)
 				m.CreateOrderMock.
 					Expect(ctx, int64(10), []model.OrderItem{{Sku: 10, Count: 5}}).
 					Return(model.OrderID(1), nil)
 				m.GetOrderMock.
 					Expect(ctx, model.OrderID(1)).
-					Return(model.Order{ID: 1, UserID: 10, Items: []model.OrderItem{{Sku: 10, Count: 5}}, Status: string(model.OrderStatusNew)}, nil)
+					Return(model.Order{
+						ID:     1,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}, nil)
 				m.ReserveItemsMock.
-					Expect(ctx, model.Order{ID: 1, UserID: 10, Items: []model.OrderItem{{Sku: 10, Count: 5}}, Status: string(model.OrderStatusNew)}).
+					Expect(ctx, model.Order{
+						ID:     1,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}).
 					Return(nil)
 				m.SetStatusOrderMock.
 					Expect(ctx, model.OrderID(1), string(model.OrderStatusAwaiting)).
@@ -215,9 +218,28 @@ func TestService_OrderCreate(t *testing.T) {
 				},
 			},
 			setupMocks: func(m *mock.UseCaseMock) {
-				m.GetAvailableCountMock.
-					Expect(ctx, model.SKU(10)).
-					Return(3, nil)
+				m.CreateOrderMock.
+					Expect(ctx, int64(10), []model.OrderItem{{Sku: 10, Count: 5}}).
+					Return(model.OrderID(2), nil)
+				m.GetOrderMock.
+					Expect(ctx, model.OrderID(2)).
+					Return(model.Order{
+						ID:     2,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}, nil)
+				m.ReserveItemsMock.
+					Expect(ctx, model.Order{
+						ID:     2,
+						UserID: 10,
+						Items:  []model.OrderItem{{Sku: 10, Count: 5}},
+						Status: string(model.OrderStatusNew),
+					}).
+					Return(errors.New("not enough stock for SKU"))
+				m.SetStatusOrderMock.
+					Expect(ctx, model.OrderID(2), string(model.OrderStatusFailed)).
+					Return(nil)
 			},
 			wantErr:  require.Error,
 			wantCode: codes.FailedPrecondition,
@@ -231,7 +253,9 @@ func TestService_OrderCreate(t *testing.T) {
 			mockUseCase := mock.NewUseCaseMock(mc)
 			tt.setupMocks(mockUseCase)
 
-			svc := NewService(mockUseCase)
+			eventSenderMock := mock.NewEventSenderMock(t)
+
+			svc := NewService(mockUseCase, eventSenderMock)
 
 			resp, err := svc.OrderCreate(ctx, tt.req)
 
@@ -326,6 +350,7 @@ func TestService_OrderInfo(t *testing.T) {
 }
 
 func TestService_OrderPay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	tests := []struct {
@@ -416,6 +441,7 @@ func TestService_OrderPay(t *testing.T) {
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			mc := minimock.NewController(t)
@@ -425,11 +451,17 @@ func TestService_OrderPay(t *testing.T) {
 				tt.setupMocks(mockUseCase)
 			}
 
-			s := &Service{useCase: mockUseCase}
+			eventSenderMock := mock.NewEventSenderMock(t)
+
+			s := NewService(mockUseCase, eventSenderMock)
 
 			resp, err := s.OrderPay(ctx, tt.req)
 			tt.wantErr(t, err)
-			require.NotNil(t, resp)
+
+			if err == nil {
+				require.NotNil(t, resp)
+			}
+
 		})
 	}
 }
